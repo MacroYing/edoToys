@@ -1,27 +1,97 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { toast } from '@/components/liquid-glass/glass-toast'
+import { GlassToaster, toast } from '@/components/liquid-glass/glass-toast'
 import AppHeader, { type FormatAction } from '@/components/app/AppHeader'
-import EditorPane, { type ViewMode } from '@/components/app/EditorPane'
+import EditorPane from '@/components/app/EditorPane'
 import Inspector from '@/components/app/Inspector'
 import Scene from '@/components/app/Scene'
 import Sidebar from '@/components/app/Sidebar'
 import StatusBar from '@/components/app/StatusBar'
-import { AboutDialog, DeleteAlert, RenameDialog, SettingsDialog } from '@/components/app/Dialogs'
+import {
+  AboutDialog,
+  ConfirmAlert,
+  RenameDialog,
+  SettingsDialog,
+} from '@/components/app/Dialogs'
 import { useVault, type Note } from '@/lib/store'
-import type { EditorHandle, EditorSettings } from '@/editor/MarkdownEditor'
+import type { EditorHandle } from '@/editor/MarkdownEditor'
 import { extractHeadings, type Heading } from '@/lib/markdown'
-import { loadSettings, saveSettings } from '@/lib/settings'
+import {
+  applyLanguage,
+  applyTheme,
+  loadSettings,
+  resolveLanguage,
+  resolveTheme,
+  saveSettings,
+  type AppSettings,
+  type ResolvedTheme,
+  type ViewMode,
+} from '@/lib/settings'
+import { I18nProvider, useI18n } from '@/lib/i18n'
 import { slugify } from '@/lib/utils'
 
+const VAULT_KEY = 'liquid-notes.vault.v2'
+
 export default function App() {
-  const vault = useVault()
+  const [settings, setSettings] = useState<AppSettings>(() => loadSettings())
+  const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(() =>
+    typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
+      ? 'dark'
+      : 'light',
+  )
+
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-color-scheme: dark)')
+    const onChange = (event: MediaQueryListEvent) => setSystemTheme(event.matches ? 'dark' : 'light')
+    query.addEventListener('change', onChange)
+    return () => query.removeEventListener('change', onChange)
+  }, [])
+
+  const resolvedTheme: ResolvedTheme = settings.theme === 'system' ? systemTheme : settings.theme
+  const resolvedLanguage = resolveLanguage(settings.language)
+
+  useEffect(() => {
+    applyTheme(resolvedTheme)
+  }, [resolvedTheme])
+
+  useEffect(() => {
+    applyLanguage(resolvedLanguage)
+  }, [resolvedLanguage])
+
+  useEffect(() => {
+    saveSettings(settings)
+  }, [settings])
+
+  const updateSettings = useCallback((patch: Partial<AppSettings>) => {
+    setSettings((current) => ({ ...current, ...patch }))
+  }, [])
+
+  return (
+    <I18nProvider lang={resolvedLanguage}>
+      <Workspace
+        settings={settings}
+        resolvedTheme={resolvedTheme}
+        onSettingsChange={updateSettings}
+      />
+    </I18nProvider>
+  )
+}
+
+type WorkspaceProps = {
+  settings: AppSettings
+  resolvedTheme: ResolvedTheme
+  onSettingsChange: (patch: Partial<AppSettings>) => void
+}
+
+function Workspace({ settings, resolvedTheme, onSettingsChange }: WorkspaceProps) {
+  const { t, lang } = useI18n()
+  const vault = useVault(lang)
   const { activeNote } = vault
 
-  const [view, setView] = useState<ViewMode>('write')
-  const [settings, setSettings] = useState<EditorSettings>(() => loadSettings())
+  const [view, setView] = useState<ViewMode>(settings.defaultView)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [renameId, setRenameId] = useState<string | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [clearOpen, setClearOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [aboutOpen, setAboutOpen] = useState(false)
 
@@ -29,13 +99,31 @@ export default function App() {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
-    document.title = activeNote ? `${activeNote.title} — Liquid Notes` : 'Liquid Notes'
-  }, [activeNote])
+    document.title = activeNote ? `${activeNote.title} — ${t('app.title')}` : t('app.title')
+  }, [activeNote, t])
+
+  useEffect(() => {
+    if (!sidebarOpen) return
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') setSidebarOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [sidebarOpen])
 
   const headings = useMemo<Heading[]>(
     () => (activeNote ? extractHeadings(activeNote.content) : []),
     [activeNote],
   )
+
+  const storageKb = useMemo(() => {
+    try {
+      const raw = localStorage.getItem(VAULT_KEY) ?? ''
+      return Math.max(1, Math.round((raw.length + 1024) / 1024))
+    } catch {
+      return 1
+    }
+  }, [vault.savedAt, vault.notes.length])
 
   const openNote = useCallback(
     (id: string) => {
@@ -46,7 +134,7 @@ export default function App() {
   )
 
   function newNote() {
-    vault.newNote()
+    vault.newNote(t('note.untitled'))
     setView('write')
     setSidebarOpen(false)
     window.requestAnimationFrame(() => editorRef.current?.focus())
@@ -62,17 +150,13 @@ export default function App() {
     }
     vault.createNote(clean)
     setView('write')
-    toast(`Created “${clean}”`)
+    toast(t('toast.created', { title: clean }))
   }
 
   function toggleView(next?: ViewMode) {
     const target = next ?? (view === 'write' ? 'read' : 'write')
     if (!activeNote && target === 'read') return
     setView(target)
-  }
-
-  function setViewMode(next: ViewMode) {
-    toggleView(next)
   }
 
   function applyFormat(action: FormatAction) {
@@ -116,39 +200,73 @@ export default function App() {
     editor.focus()
   }
 
-  async function exportActive() {
-    if (!activeNote) return
-    const text = `# ${activeNote.title}\n\n${activeNote.content}`
-    const blob = new Blob([text], { type: 'text/markdown;charset=utf-8' })
+  function download(filename: string, text: string, type: string) {
+    const blob = new Blob([text], { type })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `${slugify(activeNote.title) || 'note'}.md`
+    link.download = filename
     document.body.append(link)
     link.click()
     link.remove()
     window.setTimeout(() => URL.revokeObjectURL(url), 2000)
+  }
+
+  async function exportActive() {
+    if (!activeNote) return
+    const text = `# ${activeNote.title}\n\n${activeNote.content}`
+    download(`${slugify(activeNote.title) || 'note'}.md`, text, 'text/markdown;charset=utf-8')
     await new Promise((resolve) => window.setTimeout(resolve, 550))
+  }
+
+  function exportBackup() {
+    let parsed: unknown = null
+    try {
+      const raw = localStorage.getItem(VAULT_KEY)
+      parsed = raw ? JSON.parse(raw) : null
+    } catch {
+      parsed = null
+    }
+    const date = new Date()
+    const stamp = `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}${String(
+      date.getDate(),
+    ).padStart(2, '0')}`
+    download(
+      `liquid-notes-backup-${stamp}.json`,
+      JSON.stringify({ app: 'liquid-notes', exportedAt: date.toISOString(), settings, vault: parsed }, null, 2),
+      'application/json',
+    )
+    toast.success(t('toast.backup'))
   }
 
   async function importFiles(files: FileList | null) {
     if (!files || files.length === 0) return
     const count = await vault.importFiles(files)
-    if (count > 0) toast.success(`${count} ${count === 1 ? 'note' : 'notes'} imported`)
-    else toast.error('No markdown files in that selection')
+    if (count > 0) toast.success(t('toast.imported', { count }))
+    else toast.error(t('toast.noMarkdown'))
   }
 
-  const renameTarget = renameId ? vault.notes.find((note) => note.id === renameId) ?? null : null
+  const renameTarget = renameId ? (vault.notes.find((note) => note.id === renameId) ?? null) : null
 
-  function confirmDelete() {
+  function deleteActiveNote() {
     if (!activeNote) return
     vault.deleteNote(activeNote.id)
-    setDeleteOpen(false)
-    toast('Note deleted')
+    toast(t('toast.deleted'))
   }
 
-  const actionsRef = useRef({ newNote, toggleView })
-  actionsRef.current = { newNote, toggleView }
+  function requestDelete() {
+    if (!activeNote) return
+    if (settings.confirmDelete) setDeleteOpen(true)
+    else deleteActiveNote()
+  }
+
+  function requestClearAll() {
+    setSettingsOpen(false)
+    setClearOpen(true)
+  }
+
+  const actionsRef = useRef({ newNote, toggleView, openSettings: () => setSettingsOpen(true) })
+  actionsRef.current = { newNote, toggleView, openSettings: () => setSettingsOpen(true) }
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -163,20 +281,15 @@ export default function App() {
         actionsRef.current.toggleView()
       } else if (key === 's') {
         event.preventDefault()
-        toast.success('Saved locally')
+        toast.success(t('toast.saved'))
+      } else if (key === ',') {
+        event.preventDefault()
+        actionsRef.current.openSettings()
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
-
-  useEffect(() => {
-    saveSettings(settings)
-  }, [settings])
-
-  function updateSettings(patch: Partial<EditorSettings>) {
-    setSettings((current) => ({ ...current, ...patch }))
-  }
+  }, [t])
 
   function scrollToHeading(heading: Heading) {
     if (view === 'write') {
@@ -205,23 +318,28 @@ export default function App() {
           activeTitle={activeNote?.title ?? null}
           view={view}
           hasNote={Boolean(activeNote)}
+          theme={resolvedTheme}
           onOpenSidebar={() => setSidebarOpen(true)}
           onNewNote={newNote}
           onRename={() => activeNote && setRenameId(activeNote.id)}
-          onDuplicate={() => activeNote && vault.duplicateNote(activeNote.id)}
-          onDelete={() => setDeleteOpen(true)}
+          onDuplicate={() => activeNote && vault.duplicateNote(activeNote.id, t('note.copySuffix'))}
+          onDelete={requestDelete}
           onImportClick={() => fileInputRef.current?.click()}
           onExport={() => void exportActive()}
           onToggleView={() => toggleView()}
+          onToggleTheme={() =>
+            onSettingsChange({ theme: resolvedTheme === 'dark' ? 'light' : 'dark' })
+          }
           onOpenSettings={() => setSettingsOpen(true)}
           onOpenAbout={() => setAboutOpen(true)}
           onFormat={applyFormat}
         />
 
-        <main className="grid min-h-0 min-w-0 grid-cols-1 gap-3 px-3 pb-2 sm:px-4 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)_300px]">
+        <main className="grid min-h-0 min-w-0 grid-cols-1 gap-2 px-2.5 pb-2 sm:px-3 lg:grid-cols-[264px_minmax(0,1fr)] xl:grid-cols-[264px_minmax(0,1fr)_272px]">
           <Sidebar
             notes={vault.sortedNotes}
             activeId={vault.activeId}
+            sort={settings.sortNotes}
             onSelect={openNote}
             className="hidden lg:flex"
           />
@@ -239,7 +357,7 @@ export default function App() {
             onRenameTab={(note) => setRenameId(note.id)}
             onNewNote={newNote}
             onChange={handleEditorChange}
-            onToggleView={setViewMode}
+            onToggleView={toggleView}
             onFormat={applyFormat}
             onExport={exportActive}
             onOpenWiki={openWiki}
@@ -262,16 +380,17 @@ export default function App() {
         <div className="fixed inset-0 z-40 lg:hidden">
           <button
             type="button"
-            aria-label="Close the note list"
-            className="absolute inset-0 cursor-default bg-black/55 backdrop-blur-sm"
+            aria-label={t('sidebar.heading')}
+            className="absolute inset-0 cursor-default bg-black/40 backdrop-blur-[2px] dark:bg-black/60"
             onClick={() => setSidebarOpen(false)}
           />
-          <div className="absolute inset-y-0 left-0 flex w-[320px] max-w-[86vw] p-3">
+          <div className="absolute inset-y-0 left-0 flex w-[300px] max-w-[86vw] p-2.5">
             <Sidebar
               notes={vault.sortedNotes}
               activeId={vault.activeId}
+              sort={settings.sortNotes}
               onSelect={openNote}
-              className="flex w-full bg-[#0b0e1a]/95 backdrop-blur-xl"
+              className="flex w-full bg-panel backdrop-blur-2xl"
             />
           </div>
         </div>
@@ -300,21 +419,41 @@ export default function App() {
         }}
       />
 
-      <DeleteAlert
+      <ConfirmAlert
         open={deleteOpen}
-        title={activeNote?.title ?? ''}
+        title={t('delete.title', { title: activeNote?.title ?? '' })}
+        description={t('delete.desc')}
+        confirmLabel={t('common.delete')}
         onOpenChange={setDeleteOpen}
-        onConfirm={confirmDelete}
+        onConfirm={deleteActiveNote}
+      />
+
+      <ConfirmAlert
+        open={clearOpen}
+        title={t('settings.clearTitle')}
+        description={t('settings.clearDesc')}
+        confirmLabel={t('settings.clearAction')}
+        onOpenChange={setClearOpen}
+        onConfirm={() => {
+          vault.clearAll()
+          toast(t('toast.cleared'))
+        }}
       />
 
       <SettingsDialog
         open={settingsOpen}
         settings={settings}
+        storageKb={storageKb}
         onOpenChange={setSettingsOpen}
-        onSettingsChange={updateSettings}
+        onSettingsChange={onSettingsChange}
+        onExportBackup={exportBackup}
+        onImportClick={() => fileInputRef.current?.click()}
+        onRequestClearAll={requestClearAll}
       />
 
       <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} />
+
+      <GlassToaster />
     </div>
   )
 }

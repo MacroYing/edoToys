@@ -1,4 +1,5 @@
 import { Cloud, FileText } from 'lucide-react'
+import { useI18n } from '@/lib/i18n'
 import type { Note } from '@/lib/store'
 import { countWords, formatClock, formatRelative, readingMinutes } from '@/lib/utils'
 
@@ -8,26 +9,32 @@ type Props = {
 }
 
 export default function StatusBar({ note, savedAt }: Props) {
+  const { t } = useI18n()
+
   return (
-    <footer className="flex h-9 shrink-0 items-center gap-3 px-4 text-[11px] text-white/30">
+    <footer className="flex h-8 shrink-0 items-center gap-2.5 border-t border-line px-3 text-[10.5px] text-ink-3 sm:px-5">
       {note ? (
         <>
           <span className="flex items-center gap-1.5">
             <FileText className="size-3" />
-            {countWords(note.content).toLocaleString()} words
+            {t('status.words', { count: countWords(note.content).toLocaleString() })}
           </span>
-          <span className="hidden sm:inline">{readingMinutes(countWords(note.content))} min read</span>
+          <span className="hidden sm:inline">
+            {t('status.minRead', { count: readingMinutes(countWords(note.content)) })}
+          </span>
           <span className="hidden sm:inline">·</span>
-          <span className="hidden sm:inline">Edited {formatRelative(note.updatedAt)}</span>
+          <span className="hidden sm:inline">
+            {t('status.edited', { when: formatRelative(note.updatedAt) })}
+          </span>
           <span className="ml-auto flex items-center gap-1.5">
             <Cloud className="size-3" />
-            {savedAt ? `Saved locally at ${formatClock(savedAt)}` : 'Saving locally…'}
+            {savedAt ? t('status.savedAt', { time: formatClock(savedAt) }) : t('status.saving')}
           </span>
         </>
       ) : (
         <span className="flex items-center gap-1.5">
           <FileText className="size-3" />
-          No note is open
+          {t('status.noNote')}
         </span>
       )}
     </footer>

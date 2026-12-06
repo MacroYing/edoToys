@@ -8,6 +8,9 @@ An Obsidian-style markdown vault that lives in your browser, wrapped in real liq
 
 ## What it does
 
+- **Light & dark** — a black-and-white interface with a light theme, a dark theme, or follow the system; the glass chrome follows the theme too.
+- **English / 中文** — switch the interface language in Settings → General (or leave it on System).
+- **Settings** — a settings pane covering interface language, theme, default view, note sorting, editor font, page width, text size, line numbers, spellcheck, delete confirmation, backup export, markdown import and clearing the vault.
 - **Notes vault** — create, rename, duplicate, delete, and switch notes; every note autosaves to `localStorage` (key `liquid-notes.vault.v2`).
 - **Obsidian live preview** — CodeMirror 6 with a custom extension: headings, bold/italic/strikethrough/inline code, links, quotes, bullets, task checkboxes, horizontal rules and wiki links render in place; punctuation appears only on the line you are editing or when the editor has focus.
 - **Reading view** — GFM rendered with `marked`, sanitized with DOMPurify, with a copy button on every code block.
@@ -17,6 +20,7 @@ An Obsidian-style markdown vault that lives in your browser, wrapped in real liq
 - **Import / export** — import `.md` files, export the active note as a `.md` download.
 - **Keyboard** — `Mod+N` new note, `Mod+E` toggle reading view, `Mod+B` / `Mod+I` bold / italic, `Mod+S` toast confirmation.
 - **Responsive** — sidebar becomes a drawer on phones, inspector appears on wide screens; touch-friendly toolbar.
+- **Minimal shell** — monochrome panels and hairline borders, glass only on the controls.
 
 ## Stack
 
@@ -29,6 +33,8 @@ npm install
 npm run dev        # http://127.0.0.1:5173
 npm run build      # type-check, build, and pack ./deploy for hosting
 ```
+
+Settings live in `localStorage` under `liquid-notes.settings.v2`.
 
 ## Deployment
 

@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
+import { Download, Upload } from 'lucide-react'
 import {
   GlassDialog,
   GlassDialogClose,
@@ -7,9 +9,12 @@ import {
   GlassDialogFooter,
   GlassDialogTitle,
 } from '@/components/liquid-glass/glass-dialog'
+import { GlassButton } from '@/components/liquid-glass'
+import { GlassSelect } from '@/components/liquid-glass/glass-select'
 import { RangeSlider } from '@/components/liquid-glass/controls/RangeSlider'
 import { Switch } from '@/components/liquid-glass/controls/Switch'
-import type { EditorSettings } from '@/lib/settings'
+import { useI18n } from '@/lib/i18n'
+import type { AppSettings } from '@/lib/settings'
 
 type RenameProps = {
   open: boolean
@@ -19,6 +24,7 @@ type RenameProps = {
 }
 
 export function RenameDialog({ open, initialTitle, onOpenChange, onRename }: RenameProps) {
+  const { t } = useI18n()
   const [draft, setDraft] = useState(initialTitle)
 
   useEffect(() => {
@@ -34,13 +40,11 @@ export function RenameDialog({ open, initialTitle, onOpenChange, onRename }: Ren
   return (
     <GlassDialog open={open} onOpenChange={onOpenChange}>
       <GlassDialogContent>
-        <GlassDialogTitle>Rename note</GlassDialogTitle>
-        <GlassDialogDescription>
-          Every wiki link that points at this note follows the new title.
-        </GlassDialogDescription>
+        <GlassDialogTitle>{t('rename.title')}</GlassDialogTitle>
+        <GlassDialogDescription>{t('rename.desc')}</GlassDialogDescription>
         <div className="flex flex-col gap-4">
-          <label className="flex flex-col gap-1.5 text-[12px] font-medium text-white/50">
-            Title
+          <label className="flex flex-col gap-1.5 text-[11.5px] font-medium text-ink-3">
+            {t('rename.label')}
             <input
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
@@ -53,14 +57,14 @@ export function RenameDialog({ open, initialTitle, onOpenChange, onRename }: Ren
                   onOpenChange(false)
                 }
               }}
-              className="h-10 w-full rounded-xl border border-white/10 bg-white/[0.06] px-3 text-sm text-white outline-none placeholder:text-white/25 focus:border-white/25"
-              placeholder="Note title"
+              className="ln-input"
+              placeholder={t('rename.placeholder')}
             />
           </label>
           <GlassDialogFooter>
-            <GlassDialogClose variant="quiet">Cancel</GlassDialogClose>
+            <GlassDialogClose variant="quiet">{t('common.cancel')}</GlassDialogClose>
             <GlassDialogClose variant="solid" disabled={!draft.trim()} onClick={commit}>
-              Rename
+              {t('rename.action')}
             </GlassDialogClose>
           </GlassDialogFooter>
         </div>
@@ -69,43 +73,247 @@ export function RenameDialog({ open, initialTitle, onOpenChange, onRename }: Ren
   )
 }
 
+type Section = 'general' | 'appearance' | 'data' | 'about'
+
 type SettingsProps = {
   open: boolean
-  settings: EditorSettings
+  settings: AppSettings
+  storageKb: number
   onOpenChange: (open: boolean) => void
-  onSettingsChange: (patch: Partial<EditorSettings>) => void
+  onSettingsChange: (patch: Partial<AppSettings>) => void
+  onExportBackup: () => void
+  onImportClick: () => void
+  onRequestClearAll: () => void
 }
 
-export function SettingsDialog({ open, settings, onOpenChange, onSettingsChange }: SettingsProps) {
+export function SettingsDialog({
+  open,
+  settings,
+  storageKb,
+  onOpenChange,
+  onSettingsChange,
+  onExportBackup,
+  onImportClick,
+  onRequestClearAll,
+}: SettingsProps) {
+  const { t } = useI18n()
+  const [section, setSection] = useState<Section>('general')
+
+  const tabs: Array<{ value: Section; label: string }> = [
+    { value: 'general', label: t('settings.general') },
+    { value: 'appearance', label: t('settings.appearance') },
+    { value: 'data', label: t('settings.data') },
+    { value: 'about', label: t('settings.about') },
+  ]
+
   return (
     <GlassDialog open={open} onOpenChange={onOpenChange}>
-      <GlassDialogContent>
-        <GlassDialogTitle>Reading & editing</GlassDialogTitle>
-        <GlassDialogDescription>
-          Comfort settings for this browser. They are saved with the vault.
-        </GlassDialogDescription>
-        <div className="flex flex-col gap-5">
-          <RangeSlider
-            label="Text size"
-            value={settings.fontSize}
-            onChange={(value) => onSettingsChange({ fontSize: value })}
-            min={14}
-            max={22}
-            step={1}
-            size="md"
-            startIcon="minus"
-            endIcon="plus"
-          />
-          <Switch
-            label="Show line numbers"
-            description="A quiet gutter for long notes."
-            checked={settings.lineNumbers}
-            onChange={(checked) => onSettingsChange({ lineNumbers: checked })}
-          />
+      <GlassDialogContent tint={0.94} className="flex min-h-[min(34rem,calc(100dvh_-_2.5rem))] w-[min(58rem,calc(100vw_-_2rem))] flex-col gap-0 overflow-hidden p-0">
+        <header className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-6 py-4">
+          <div>
+            <GlassDialogTitle>{t('settings.title')}</GlassDialogTitle>
+            <GlassDialogDescription className="mt-1!">{t('settings.subtitle')}</GlassDialogDescription>
+          </div>
+          <GlassDialogClose variant="quiet" className="shrink-0">
+            {t('common.done')}
+          </GlassDialogClose>
+        </header>
+
+        <div className="grid min-h-0 flex-1 grid-cols-1 sm:grid-cols-[11rem_minmax(0,1fr)]">
+          <nav className="grid grid-cols-2 gap-1 border-b border-line p-2 sm:flex sm:flex-col sm:border-r sm:border-b-0">
+            {tabs.map((tab) => (
+              <button
+                key={tab.value}
+                type="button"
+                onClick={() => setSection(tab.value)}
+                data-active={section === tab.value}
+                className="ln-nav-item shrink-0"
+              >
+                {tab.label}
+              </button>
+            ))}
+          </nav>
+
+          <div className="min-h-0 overflow-y-auto px-6 py-5">
+            {section === 'general' ? (
+              <div className="max-w-md space-y-0">
+                <div className="border-b border-line py-3.5">
+                  <GlassSelect
+                    label={t('settings.language')}
+                    value={settings.language}
+                    onValueChange={(value) =>
+                      onSettingsChange({ language: value as AppSettings['language'] })
+                    }
+                    className="w-full"
+                    options={[
+                      { value: 'system', label: t('settings.languageAuto') },
+                      { value: 'zh', label: t('settings.languageZh') },
+                      { value: 'en', label: t('settings.languageEn') },
+                    ]}
+                  />
+                </div>
+                <div className="border-b border-line py-3.5">
+                  <GlassSelect
+                    label={t('settings.defaultView')}
+                    value={settings.defaultView}
+                    onValueChange={(value) =>
+                      onSettingsChange({ defaultView: value as AppSettings['defaultView'] })
+                    }
+                    className="w-full"
+                    options={[
+                      { value: 'write', label: t('settings.viewWrite') },
+                      { value: 'read', label: t('settings.viewRead') },
+                    ]}
+                  />
+                </div>
+                <div className="border-b border-line py-3.5">
+                  <GlassSelect
+                    label={t('settings.sort')}
+                    value={settings.sortNotes}
+                    onValueChange={(value) =>
+                      onSettingsChange({ sortNotes: value as AppSettings['sortNotes'] })
+                    }
+                    className="w-full"
+                    options={[
+                      { value: 'updated', label: t('settings.sortUpdated') },
+                      { value: 'created', label: t('settings.sortCreated') },
+                      { value: 'title', label: t('settings.sortTitle') },
+                    ]}
+                  />
+                </div>
+                <div className="settings-switch border-b border-line py-3.5 last:border-0">
+                  <Switch
+                    label={t('settings.confirmDelete')}
+                    labelSide="left"
+                    checked={settings.confirmDelete}
+                    onChange={(checked) => onSettingsChange({ confirmDelete: checked })}
+                  />
+                </div>
+              </div>
+            ) : null}
+
+            {section === 'appearance' ? (
+              <div className="max-w-md space-y-0">
+                <div className="border-b border-line py-3.5">
+                  <GlassSelect
+                    label={t('settings.theme')}
+                    value={settings.theme}
+                    onValueChange={(value) =>
+                      onSettingsChange({ theme: value as AppSettings['theme'] })
+                    }
+                    className="w-full"
+                    options={[
+                      { value: 'system', label: t('settings.themeAuto') },
+                      { value: 'light', label: t('settings.themeLight') },
+                      { value: 'dark', label: t('settings.themeDark') },
+                    ]}
+                  />
+                </div>
+                <div className="border-b border-line py-4">
+                  <RangeSlider
+                    label={t('settings.textSize')}
+                    value={settings.fontSize}
+                    onChange={(value) => onSettingsChange({ fontSize: value })}
+                    min={14}
+                    max={22}
+                    step={1}
+                    size="md"
+                    startIcon="minus"
+                    endIcon="plus"
+                  />
+                </div>
+                <div className="border-b border-line py-3.5">
+                  <GlassSelect
+                    label={t('settings.editorFont')}
+                    value={settings.editorFont}
+                    onValueChange={(value) =>
+                      onSettingsChange({ editorFont: value as AppSettings['editorFont'] })
+                    }
+                    className="w-full"
+                    options={[
+                      { value: 'sans', label: t('settings.fontSans') },
+                      { value: 'mono', label: t('settings.fontMono') },
+                    ]}
+                  />
+                </div>
+                <div className="border-b border-line py-3.5">
+                  <GlassSelect
+                    label={t('settings.pageWidth')}
+                    value={settings.pageWidth}
+                    onValueChange={(value) =>
+                      onSettingsChange({ pageWidth: value as AppSettings['pageWidth'] })
+                    }
+                    className="w-full"
+                    options={[
+                      { value: 'narrow', label: t('settings.widthNarrow') },
+                      { value: 'regular', label: t('settings.widthRegular') },
+                      { value: 'wide', label: t('settings.widthWide') },
+                    ]}
+                  />
+                </div>
+                <div className="settings-switch border-b border-line py-3.5">
+                  <Switch
+                    label={t('settings.lineNumbers')}
+                    labelSide="left"
+                    checked={settings.lineNumbers}
+                    onChange={(checked) => onSettingsChange({ lineNumbers: checked })}
+                  />
+                </div>
+                <div className="settings-switch border-b border-line py-3.5 last:border-0">
+                  <Switch
+                    label={t('settings.spellcheck')}
+                    labelSide="left"
+                    checked={settings.spellcheck}
+                    onChange={(checked) => onSettingsChange({ spellcheck: checked })}
+                  />
+                </div>
+              </div>
+            ) : null}
+
+            {section === 'data' ? (
+              <div className="max-w-md space-y-0">
+                <div className="flex items-center justify-between gap-4 border-b border-line py-3.5">
+                  <span className="text-[13px] text-ink-2">{t('settings.storage')}</span>
+                  <span className="text-[12px] tabular-nums text-ink-3">
+                    {t('settings.storageValue', { size: storageKb })}
+                  </span>
+                </div>
+                <div className="flex flex-col gap-2.5 border-b border-line py-3.5">
+                  <GlassButton material="tinted" icon={<Download className="size-[15px]" />} onClick={onExportBackup}>
+                    {t('settings.exportBackup')}
+                  </GlassButton>
+                  <GlassButton material="tinted" icon={<Upload className="size-[15px]" />} onClick={onImportClick}>
+                    {t('settings.importMarkdown')}
+                  </GlassButton>
+                </div>
+                <div className="flex items-center justify-between gap-4 border-b border-line py-3.5">
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-[13px] text-ink-2">{t('settings.clearAll')}</span>
+                    <span className="text-[11.5px] text-ink-3">{t('settings.clearDesc')}</span>
+                  </div>
+                  <GlassButton
+                    size="sm"
+                    className="shrink-0 text-[#c0352b] dark:text-[#ff8b7e]"
+                    onClick={onRequestClearAll}
+                  >
+                    {t('settings.clearAction')}
+                  </GlassButton>
+                </div>
+              </div>
+            ) : null}
+
+            {section === 'about' ? (
+              <div className="max-w-lg space-y-3 text-[13px] leading-relaxed text-ink-2">
+                <p>{t('settings.aboutP1')}</p>
+                <p>{t('settings.aboutP2')}</p>
+                <p className="text-[11.5px] text-ink-3">{t('about.shortcuts')}</p>
+                <p className="text-[11.5px] text-ink-3">
+                  {t('about.version', { version: '1.0.0' })}
+                </p>
+              </div>
+            ) : null}
+          </div>
         </div>
-        <GlassDialogFooter>
-          <GlassDialogClose variant="solid">Done</GlassDialogClose>
-        </GlassDialogFooter>
       </GlassDialogContent>
     </GlassDialog>
   )
@@ -117,51 +325,36 @@ type AboutProps = {
 }
 
 export function AboutDialog({ open, onOpenChange }: AboutProps) {
+  const { t } = useI18n()
   return (
     <GlassDialog open={open} onOpenChange={onOpenChange}>
       <GlassDialogContent>
-        <GlassDialogTitle>Liquid Notes</GlassDialogTitle>
-        <GlassDialogDescription>
-          A local-first markdown vault with a liquid glass interface.
-        </GlassDialogDescription>
-        <div className="space-y-3 text-[13px] leading-relaxed text-white/55">
-          <p>
-            Notes are stored in this browser's localStorage — nothing leaves the device. Wiki links
-            like <span className="note-inline">[[Note title]]</span> connect notes, and backlinks are
-            collected for you.
-          </p>
-          <p>
-            The glass controls come from the{' '}
-            <a
-              className="text-white/80 underline decoration-white/25 underline-offset-2 hover:text-white"
-              href="https://liquidglass.onemorethink.dev"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Liquid Glass UI
-            </a>{' '}
-            kit. Editing runs on CodeMirror 6 with a live preview, reading runs on marked.
-          </p>
-          <p className="text-white/35">
-            Shortcuts: Mod+N new note · Mod+E switch view · Mod+B bold · Mod+I italic.
-          </p>
+        <GlassDialogTitle>{t('about.title')}</GlassDialogTitle>
+        <GlassDialogDescription>{t('about.desc')}</GlassDialogDescription>
+        <div className="space-y-3 text-[12.5px] leading-relaxed text-ink-2">
+          <p>{t('about.p1')}</p>
+          <p>{t('about.p2')}</p>
+          <p className="text-[11px] text-ink-3">{t('about.shortcuts')}</p>
         </div>
         <GlassDialogFooter>
-          <GlassDialogClose variant="quiet">Close</GlassDialogClose>
+          <GlassDialogClose variant="solid">{t('common.close')}</GlassDialogClose>
         </GlassDialogFooter>
       </GlassDialogContent>
     </GlassDialog>
   )
 }
 
-type DeleteProps = {
+type ConfirmProps = {
   open: boolean
   title: string
+  description: string
+  confirmLabel: string
   onOpenChange: (open: boolean) => void
   onConfirm: () => void
 }
 
-export function DeleteAlert({ open, title, onOpenChange, onConfirm }: DeleteProps) {
+export function ConfirmAlert({ open, title, description, confirmLabel, onOpenChange, onConfirm }: ConfirmProps) {
+  const { t } = useI18n()
   return (
     <GlassDialog
       open={open}
@@ -174,16 +367,14 @@ export function DeleteAlert({ open, title, onOpenChange, onConfirm }: DeleteProp
       alert
     >
       <GlassDialogContent>
-        <GlassDialogTitle>Delete “{title}”?</GlassDialogTitle>
-        <GlassDialogDescription>
-          The note is removed from this browser. This cannot be undone.
-        </GlassDialogDescription>
+        <GlassDialogTitle>{title}</GlassDialogTitle>
+        <GlassDialogDescription>{description}</GlassDialogDescription>
         <GlassDialogFooter>
           <GlassDialogClose value="cancel" variant="quiet">
-            Cancel
+            {t('common.cancel')}
           </GlassDialogClose>
           <GlassDialogClose value="confirm" variant="destructive">
-            Delete
+            {confirmLabel}
           </GlassDialogClose>
         </GlassDialogFooter>
       </GlassDialogContent>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { SEED_NOTES } from './seed'
+import { seedNotes } from './seed'
+import type { ResolvedLanguage } from './settings'
 import { uid } from './utils'
 
 export type Note = {
@@ -30,7 +31,7 @@ function isNote(value: unknown): value is Note {
   )
 }
 
-function initialState(): VaultState {
+function initialState(lang: ResolvedLanguage): VaultState {
   try {
     const raw = localStorage.getItem(KEY)
     if (raw) {
@@ -56,7 +57,7 @@ function initialState(): VaultState {
   } catch {
     // ignore corrupt storage and fall back to the seed vault
   }
-  const notes = SEED_NOTES.map((note) => ({ ...note }))
+  const notes = seedNotes(lang).map((note) => ({ ...note }))
   return {
     notes,
     tabs: notes.slice(0, 2).map((note) => note.id),
@@ -84,8 +85,8 @@ export function makeNote(title: string, content = ''): Note {
   return { id: uid(), title, content, createdAt: time, updatedAt: time }
 }
 
-export function useVault() {
-  const [state, setState] = useState<VaultState>(initialState)
+export function useVault(lang: ResolvedLanguage) {
+  const [state, setState] = useState<VaultState>(() => initialState(lang))
   const [savedAt, setSavedAt] = useState<number>(() => Date.now())
 
   useEffect(() => {
@@ -152,14 +153,14 @@ export function useVault() {
     }))
   }
 
-  function duplicateNote(id: string) {
+  function duplicateNote(id: string, copySuffix = 'copy') {
     const source = state.notes.find((note) => note.id === id)
     if (!source) return
     setState((prev) => {
       const copy: Note = {
         ...source,
         id: uid(),
-        title: uniqueTitle(`${source.title} copy`, prev.notes),
+        title: uniqueTitle(`${source.title} ${copySuffix}`, prev.notes),
         createdAt: Date.now(),
         updatedAt: Date.now(),
       }
@@ -181,6 +182,10 @@ export function useVault() {
           : prev.activeId
       return { notes, tabs, activeId }
     })
+  }
+
+  function clearAll() {
+    setState({ notes: [], activeId: null, tabs: [] })
   }
 
   function updateContent(id: string, content: string) {
@@ -239,6 +244,7 @@ export function useVault() {
     duplicateNote,
     deleteNote,
     updateContent,
+    clearAll,
     importFiles,
   }
 }

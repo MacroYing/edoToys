@@ -1,39 +1,43 @@
 export default function Scene() {
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 -z-0 overflow-hidden bg-[#06070e]">
+    <div
+      aria-hidden
+      className="pointer-events-none fixed inset-0 -z-0 overflow-hidden"
+      style={{ background: 'var(--app-bg)' }}
+    >
       <div
-        className="absolute -left-[20vmax] -top-[24vmax] size-[80vmax] rounded-full opacity-90"
+        className="absolute -left-[18vmax] -top-[22vmax] size-[78vmax] rounded-full"
         style={{
           background:
-            'radial-gradient(closest-side, rgba(99, 102, 241, 0.55), rgba(99, 102, 241, 0.18) 58%, transparent 76%)',
+            'radial-gradient(closest-side, var(--app-scene-1), transparent 72%)',
         }}
       />
       <div
-        className="absolute -right-[28vmax] -top-[18vmax] size-[72vmax] rounded-full"
+        className="absolute -right-[26vmax] -top-[14vmax] size-[66vmax] rounded-full"
         style={{
           background:
-            'radial-gradient(closest-side, rgba(192, 132, 252, 0.38), rgba(192, 132, 252, 0.12) 55%, transparent 74%)',
+            'radial-gradient(closest-side, var(--app-scene-2), transparent 70%)',
         }}
       />
       <div
-        className="absolute left-[10vmax] top-[50vh] size-[54vmax] rounded-full"
+        className="absolute left-[14vmax] top-[46vh] size-[54vmax] rounded-full"
         style={{
           background:
-            'radial-gradient(closest-side, rgba(34, 211, 238, 0.2), rgba(34, 211, 238, 0.05) 55%, transparent 72%)',
+            'radial-gradient(closest-side, var(--app-scene-3), transparent 70%)',
         }}
       />
       <div
-        className="absolute -bottom-[28vmax] right-[6vmax] size-[64vmax] rounded-full"
+        className="absolute -bottom-[26vmax] right-[4vmax] size-[62vmax] rounded-full"
         style={{
           background:
-            'radial-gradient(closest-side, rgba(52, 211, 153, 0.22), rgba(52, 211, 153, 0.06) 55%, transparent 75%)',
+            'radial-gradient(closest-side, var(--app-scene-4), transparent 72%)',
         }}
       />
       <div
         className="absolute inset-0"
         style={{
           background:
-            'radial-gradient(ellipse at 50% 38%, transparent 30%, rgba(4, 5, 12, 0.78) 100%)',
+            'radial-gradient(ellipse at 50% 40%, transparent 34%, var(--app-vignette) 100%)',
         }}
       />
     </div>

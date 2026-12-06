@@ -1,4 +1,5 @@
 import { Plus, X } from 'lucide-react'
+import { useI18n } from '@/lib/i18n'
 import type { Note } from '@/lib/store'
 import { cn } from '@/lib/utils'
 
@@ -13,22 +14,21 @@ type Props = {
 }
 
 export default function NoteTabs({ tabs, notes, activeId, onSelect, onClose, onRename, onNewNote }: Props) {
+  const { t } = useI18n()
   const open = tabs
     .map((id) => notes.find((note) => note.id === id))
     .filter((note): note is Note => Boolean(note))
 
   return (
-    <div className="flex h-12 min-w-0 items-center gap-1 overflow-x-auto rounded-2xl border border-white/10 bg-white/[0.05] px-1.5">
+    <div className="flex h-10 min-w-0 items-center gap-0.5 overflow-x-auto rounded-xl border border-line bg-panel px-1">
       {open.map((note) => {
         const active = note.id === activeId
         return (
           <div
             key={note.id}
             className={cn(
-              'group flex h-9 shrink-0 items-center gap-0.5 rounded-xl pl-3 pr-0.5 transition-colors',
-              active
-                ? 'bg-white/[0.13] text-white'
-                : 'text-white/55 hover:bg-white/[0.06] hover:text-white/85',
+              'group flex h-7 shrink-0 items-center gap-0.5 rounded-lg pr-0.5 pl-2.5 transition-colors',
+              active ? 'bg-active text-ink' : 'text-ink-2 hover:bg-hover hover:text-ink',
             )}
           >
             <button
@@ -38,29 +38,29 @@ export default function NoteTabs({ tabs, notes, activeId, onSelect, onClose, onR
                 onSelect(note.id)
                 onRename(note)
               }}
-              className="max-w-[9.5rem] truncate text-[13px] font-medium"
+              className="max-w-[9.5rem] truncate text-[12.5px]"
               title={note.title}
             >
               {note.title}
             </button>
             <button
               type="button"
-              aria-label={`Close ${note.title}`}
+              aria-label={t('tabs.close', { title: note.title })}
               onClick={() => onClose(note.id)}
-              className="flex size-7 items-center justify-center rounded-lg text-white/30 transition-colors hover:bg-white/10 hover:text-white/80"
+              className="flex size-6 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-hover hover:text-ink"
             >
-              <X className="size-3.5" />
+              <X className="size-3" />
             </button>
           </div>
         )
       })}
       <button
         type="button"
-        aria-label="New note"
+        aria-label={t('tabs.new')}
         onClick={onNewNote}
-        className="ml-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl text-white/40 transition-colors hover:bg-white/10 hover:text-white/85"
+        className="ml-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-hover hover:text-ink"
       >
-        <Plus className="size-4" />
+        <Plus className="size-3.5" />
       </button>
     </div>
   )

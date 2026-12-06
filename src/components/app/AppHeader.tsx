@@ -14,15 +14,18 @@ import {
   ListChecks,
   ListOrdered,
   Menu as MenuIcon,
+  Moon,
   MoreHorizontal,
   Pencil,
   Plus,
   Quote,
   Settings2,
   Strikethrough,
+  Sun,
   Trash2,
   Upload,
 } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { GlassButton } from '@/components/liquid-glass'
 import {
   GlassMenu,
@@ -36,6 +39,8 @@ import {
   GlassMenuSubTrigger,
   GlassMenuTrigger,
 } from '@/components/liquid-glass/glass-menu'
+import { useI18n } from '@/lib/i18n'
+import type { ResolvedTheme, ViewMode } from '@/lib/settings'
 
 export type FormatAction =
   | 'bold'
@@ -50,10 +55,30 @@ export type FormatAction =
   | 'quote'
   | 'task'
 
+export type FormatItem = { action: FormatAction; label: string; icon: ReactNode }
+
+export function useFormatItems(): FormatItem[] {
+  const { t } = useI18n()
+  return [
+    { action: 'bold', label: t('format.bold'), icon: <Bold /> },
+    { action: 'italic', label: t('format.italic'), icon: <Italic /> },
+    { action: 'strike', label: t('format.strike'), icon: <Strikethrough /> },
+    { action: 'code', label: t('format.code'), icon: <Code2 /> },
+    { action: 'link', label: t('format.link'), icon: <Link2 /> },
+    { action: 'h1', label: t('format.h1'), icon: <Heading1 /> },
+    { action: 'h2', label: t('format.h2'), icon: <Heading2 /> },
+    { action: 'bullet', label: t('format.bullet'), icon: <List /> },
+    { action: 'ordered', label: t('format.ordered'), icon: <ListOrdered /> },
+    { action: 'quote', label: t('format.quote'), icon: <Quote /> },
+    { action: 'task', label: t('format.task'), icon: <ListChecks /> },
+  ]
+}
+
 type Props = {
   activeTitle: string | null
-  view: 'write' | 'read'
+  view: ViewMode
   hasNote: boolean
+  theme: ResolvedTheme
   onOpenSidebar: () => void
   onNewNote: () => void
   onRename: () => void
@@ -62,29 +87,17 @@ type Props = {
   onImportClick: () => void
   onExport: () => void
   onToggleView: () => void
+  onToggleTheme: () => void
   onOpenSettings: () => void
   onOpenAbout: () => void
   onFormat: (action: FormatAction) => void
 }
 
-const formatItems: Array<{ action: FormatAction; label: string; icon: React.ReactNode }> = [
-  { action: 'bold', label: 'Bold', icon: <Bold /> },
-  { action: 'italic', label: 'Italic', icon: <Italic /> },
-  { action: 'strike', label: 'Strikethrough', icon: <Strikethrough /> },
-  { action: 'code', label: 'Inline code', icon: <Code2 /> },
-  { action: 'link', label: 'Link', icon: <Link2 /> },
-  { action: 'h1', label: 'Heading 1', icon: <Heading1 /> },
-  { action: 'h2', label: 'Heading 2', icon: <Heading2 /> },
-  { action: 'bullet', label: 'Bullet list', icon: <List /> },
-  { action: 'ordered', label: 'Numbered list', icon: <ListOrdered /> },
-  { action: 'quote', label: 'Quote', icon: <Quote /> },
-  { action: 'task', label: 'Task', icon: <ListChecks /> },
-]
-
 export default function AppHeader({
   activeTitle,
   view,
   hasNote,
+  theme,
   onOpenSidebar,
   onNewNote,
   onRename,
@@ -93,72 +106,96 @@ export default function AppHeader({
   onImportClick,
   onExport,
   onToggleView,
+  onToggleTheme,
   onOpenSettings,
   onOpenAbout,
   onFormat,
 }: Props) {
+  const { t } = useI18n()
+  const formatItems = useFormatItems()
+
   return (
-    <header className="flex h-16 w-full min-w-0 shrink-0 items-center gap-2 px-3 sm:px-4">
+    <header className="relative z-20 flex h-14 w-full shrink-0 items-center gap-1.5 border-b border-line px-3 sm:px-5">
       <GlassButton
-        size="lg"
-        icon={<MenuIcon className="size-5" />}
-        aria-label="Open the note list"
-        className="w-12 !px-0 lg:hidden"
+        size="md"
+        icon={<MenuIcon className="size-[18px]" />}
+        aria-label={t('header.openList')}
+        className="w-10 !px-0 lg:hidden"
         onClick={onOpenSidebar}
       />
 
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2 sm:ml-1">
         <span className="brand-mark">L</span>
-        <span className="hidden text-[15px] font-semibold tracking-tight text-white/90 sm:block">
-          Liquid Notes
+        <span className="hidden text-[15px] font-semibold tracking-[-0.02em] text-ink sm:block">
+          {t('app.title')}
         </span>
       </div>
 
-      <div className="hidden min-w-0 flex-1 px-3 md:block">
-        <p className="truncate text-sm text-white/40">{activeTitle ?? 'No note open'}</p>
-      </div>
+      {activeTitle ? (
+        <>
+          <span className="mx-1 hidden h-4 w-px shrink-0 bg-line md:block" />
+          <span className="hidden max-w-[34vw] min-w-0 truncate text-[13px] text-ink-3 md:block">
+            {activeTitle}
+          </span>
+        </>
+      ) : null}
 
-      <div className="ml-auto flex items-center gap-2 md:ml-0">
+      <div className="ml-auto flex items-center gap-1.5">
+        <GlassButton
+          size="md"
+          icon={theme === 'dark' ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
+          aria-label={theme === 'dark' ? t('header.themeToLight') : t('header.themeToDark')}
+          className="w-10 !px-0"
+          onClick={onToggleTheme}
+        />
+        <GlassButton
+          size="md"
+          icon={<Settings2 className="size-[18px]" />}
+          aria-label={t('header.settings')}
+          className="w-10 !px-0"
+          onClick={onOpenSettings}
+        />
+
         <GlassButton
           material="tinted"
-          size="lg"
+          size="md"
           icon={<Plus className="size-4" />}
-          className="bg-indigo-500 text-white shadow-[0_14px_34px_-16px_rgba(99,102,241,0.95)] max-sm:w-12 max-sm:!px-0"
-          aria-label="New note"
+          aria-label={t('header.newNote')}
+          className="bg-solid text-solid-ink max-sm:w-10 max-sm:!px-0"
           onClick={onNewNote}
         >
-          <span className="hidden sm:inline">New note</span>
+          <span className="hidden sm:inline">{t('header.newNote')}</span>
         </GlassButton>
 
         <GlassMenu>
-          <GlassMenuTrigger className="w-12 px-0" aria-label="More actions">
-            <MoreHorizontal className="size-5" />
+          <GlassMenuTrigger className="w-10 px-0" aria-label={t('header.more')}>
+            <MoreHorizontal className="size-[18px]" />
           </GlassMenuTrigger>
           <GlassMenuContent align="end" sideOffset={8} className="w-60">
             <GlassMenuItem onSelect={onNewNote}>
               <FilePlus2 />
-              New note
+              {t('header.newNote')}
               <GlassMenuShortcut>Mod+N</GlassMenuShortcut>
             </GlassMenuItem>
             <GlassMenuItem onSelect={onRename} disabled={!hasNote}>
               <Pencil />
-              Rename…
+              {t('menu.rename')}
             </GlassMenuItem>
             <GlassMenuItem onSelect={onDuplicate} disabled={!hasNote}>
               <Copy />
-              Duplicate
+              {t('menu.duplicate')}
             </GlassMenuItem>
             <GlassMenuItem onSelect={onDelete} disabled={!hasNote} destructive>
               <Trash2 />
-              Delete…
+              {t('menu.delete')}
             </GlassMenuItem>
 
             <GlassMenuSeparator />
 
             <GlassMenuSub>
-              <GlassMenuSubTrigger disabled={!hasNote || view === 'read'}>
+              <GlassMenuSubTrigger disabled={!hasNote}>
                 <Bold />
-                Format
+                {t('menu.format')}
               </GlassMenuSubTrigger>
               <GlassMenuSubContent>
                 {formatItems.map((item) => (
@@ -177,7 +214,7 @@ export default function AppHeader({
               disabled={!hasNote}
             >
               <BookOpen />
-              Reading view
+              {t('menu.readingView')}
               <GlassMenuShortcut>Mod+E</GlassMenuShortcut>
             </GlassMenuCheckboxItem>
 
@@ -185,22 +222,22 @@ export default function AppHeader({
 
             <GlassMenuItem onSelect={onImportClick}>
               <Upload />
-              Import markdown…
+              {t('menu.import')}
             </GlassMenuItem>
             <GlassMenuItem onSelect={onExport} disabled={!hasNote}>
               <Download />
-              Export note
+              {t('export.menu')}
             </GlassMenuItem>
 
             <GlassMenuSeparator />
 
             <GlassMenuItem onSelect={onOpenSettings}>
               <Settings2 />
-              Reading settings…
+              {t('menu.settings')}
             </GlassMenuItem>
             <GlassMenuItem onSelect={onOpenAbout}>
               <Info />
-              About Liquid Notes
+              {t('menu.about')}
             </GlassMenuItem>
           </GlassMenuContent>
         </GlassMenu>

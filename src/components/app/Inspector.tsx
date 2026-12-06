@@ -1,4 +1,5 @@
 import { CornerDownRight, Link2 } from 'lucide-react'
+import { useI18n } from '@/lib/i18n'
 import type { Note } from '@/lib/store'
 import type { Heading } from '@/lib/markdown'
 import { cn, countWords, formatDateTime } from '@/lib/utils'
@@ -20,22 +21,24 @@ export default function Inspector({
   onOpenNote,
   className,
 }: Props) {
+  const { t } = useI18n()
+
   return (
     <aside
       className={cn(
-        'min-h-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.045] p-3',
+        'min-h-0 flex-col overflow-hidden rounded-xl border border-line bg-panel p-2.5',
         className,
       )}
     >
       <div className="-mr-1 flex-1 space-y-5 overflow-y-auto pr-1">
         <section>
-          <h2 className="px-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">
-            Outline
+          <h2 className="px-1 text-[10.5px] font-medium uppercase tracking-[0.14em] text-ink-3">
+            {t('inspector.outline')}
           </h2>
-          <div className="mt-1.5 space-y-0.5">
+          <div className="mt-1 space-y-px">
             {headings.length === 0 ? (
-              <p className="px-1 text-[12px] text-white/30">
-                {note ? 'No headings in this note yet.' : 'Open a note to see its outline.'}
+              <p className="px-1 py-1 text-[11.5px] leading-relaxed text-ink-3">
+                {note ? t('inspector.noHeadings') : t('inspector.openOutline')}
               </p>
             ) : (
               headings.map((heading) => (
@@ -43,10 +46,10 @@ export default function Inspector({
                   key={heading.id}
                   type="button"
                   onClick={() => onHeadingClick(heading)}
-                  style={{ paddingLeft: `${8 + (heading.level - 1) * 12}px` }}
-                  className="flex w-full items-center gap-1.5 rounded-lg py-1.5 pr-2 text-left text-[12.5px] text-white/55 transition-colors hover:bg-white/[0.06] hover:text-white/90"
+                  style={{ paddingLeft: `${6 + (heading.level - 1) * 11}px` }}
+                  className="flex w-full items-center gap-1.5 rounded-md py-1 pr-2 text-left text-[12px] text-ink-2 transition-colors hover:bg-hover hover:text-ink"
                 >
-                  <CornerDownRight className="size-3 shrink-0 text-white/25" />
+                  <CornerDownRight className="size-2.5 shrink-0 text-ink-3" />
                   <span className="truncate">{heading.text}</span>
                 </button>
               ))
@@ -55,15 +58,14 @@ export default function Inspector({
         </section>
 
         <section>
-          <h2 className="flex items-center gap-1.5 px-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">
-            Backlinks
-            <span className="font-normal text-white/25">{backlinks.length}</span>
+          <h2 className="flex items-center gap-1.5 px-1 text-[10.5px] font-medium uppercase tracking-[0.14em] text-ink-3">
+            {t('inspector.backlinks')}
+            <span className="font-normal">{backlinks.length}</span>
           </h2>
-          <div className="mt-1.5 space-y-0.5">
+          <div className="mt-1 space-y-px">
             {backlinks.length === 0 ? (
-              <p className="px-1 text-[12px] text-white/30">
-                No notes link here yet. Type <span className="text-white/45">[[{note?.title ?? 'Note'}]]</span>{' '}
-                in another note.
+              <p className="px-1 py-1 text-[11.5px] leading-relaxed text-ink-3">
+                {t('inspector.noBacklinks', { title: note?.title ?? '…' })}
               </p>
             ) : (
               backlinks.map((source) => (
@@ -71,9 +73,9 @@ export default function Inspector({
                   key={source.id}
                   type="button"
                   onClick={() => onOpenNote(source.id)}
-                  className="flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-[12.5px] text-white/60 transition-colors hover:bg-white/[0.06] hover:text-white/90"
+                  className="flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-left text-[12px] text-ink-2 transition-colors hover:bg-hover hover:text-ink"
                 >
-                  <Link2 className="size-3 shrink-0 text-white/25" />
+                  <Link2 className="size-2.5 shrink-0 text-ink-3" />
                   <span className="truncate">{source.title}</span>
                 </button>
               ))
@@ -82,25 +84,25 @@ export default function Inspector({
         </section>
 
         <section>
-          <h2 className="px-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">
-            Note info
+          <h2 className="px-1 text-[10.5px] font-medium uppercase tracking-[0.14em] text-ink-3">
+            {t('inspector.noteInfo')}
           </h2>
-          <dl className="mt-1.5 space-y-1 px-1 text-[12px]">
+          <dl className="mt-1 space-y-1 px-1 text-[11.5px]">
             <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-white/35">Words</dt>
-              <dd className="text-white/70">{note ? countWords(note.content) : 0}</dd>
+              <dt className="text-ink-3">{t('inspector.words')}</dt>
+              <dd className="text-ink-2">{note ? countWords(note.content) : 0}</dd>
             </div>
             <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-white/35">Characters</dt>
-              <dd className="text-white/70">{note ? note.content.length : 0}</dd>
+              <dt className="text-ink-3">{t('inspector.characters')}</dt>
+              <dd className="text-ink-2">{note ? note.content.length : 0}</dd>
             </div>
             <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-white/35">Created</dt>
-              <dd className="text-right text-white/70">{note ? formatDateTime(note.createdAt) : '—'}</dd>
+              <dt className="text-ink-3">{t('inspector.created')}</dt>
+              <dd className="text-right text-ink-2">{note ? formatDateTime(note.createdAt) : '—'}</dd>
             </div>
             <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-white/35">Updated</dt>
-              <dd className="text-right text-white/70">{note ? formatDateTime(note.updatedAt) : '—'}</dd>
+              <dt className="text-ink-3">{t('inspector.updated')}</dt>
+              <dd className="text-right text-ink-2">{note ? formatDateTime(note.updatedAt) : '—'}</dd>
             </div>
           </dl>
         </section>

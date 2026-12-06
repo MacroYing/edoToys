@@ -1,31 +1,25 @@
-import type { ReactNode, RefObject } from 'react'
+import type { RefObject } from 'react'
+import { Download, Plus } from 'lucide-react'
 import {
-  Bold,
-  Code2,
-  Download,
-  Heading2,
-  Italic,
-  Link2,
-  List,
-  ListOrdered,
-  Plus,
-  Quote,
-  Strikethrough,
-} from 'lucide-react'
-import { GlassActionButton, GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassTabs } from '@/components/liquid-glass'
-import type { FormatAction } from '@/components/app/AppHeader'
+  GlassActionButton,
+  GlassButton,
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  GlassTabs,
+} from '@/components/liquid-glass'
+import { useFormatItems, type FormatAction } from '@/components/app/AppHeader'
+import { useI18n } from '@/lib/i18n'
+import type { AppSettings, ViewMode } from '@/lib/settings'
 import type { Note } from '@/lib/store'
-import type { EditorHandle, EditorSettings } from '@/editor/MarkdownEditor'
+import type { EditorHandle } from '@/editor/MarkdownEditor'
 import MarkdownEditor from '@/editor/MarkdownEditor'
 import NoteTabs from '@/components/app/NoteTabs'
 import ReadingView from '@/components/app/ReadingView'
 
-export type ViewMode = 'write' | 'read'
-
 type Props = {
   note: Note | null
   view: ViewMode
-  settings: EditorSettings
+  settings: AppSettings
   notes: Note[]
   tabs: string[]
   activeId: string | null
@@ -40,18 +34,6 @@ type Props = {
   onExport: () => Promise<void>
   onOpenWiki: (title: string) => void
 }
-
-const formatting: Array<{ action: FormatAction; label: string; icon: ReactNode }> = [
-  { action: 'bold', label: 'Bold', icon: <Bold /> },
-  { action: 'italic', label: 'Italic', icon: <Italic /> },
-  { action: 'strike', label: 'Strikethrough', icon: <Strikethrough /> },
-  { action: 'code', label: 'Inline code', icon: <Code2 /> },
-  { action: 'link', label: 'Link', icon: <Link2 /> },
-  { action: 'h2', label: 'Heading', icon: <Heading2 /> },
-  { action: 'bullet', label: 'Bullet list', icon: <List /> },
-  { action: 'ordered', label: 'Numbered list', icon: <ListOrdered /> },
-  { action: 'quote', label: 'Quote', icon: <Quote /> },
-]
 
 export default function EditorPane({
   note,
@@ -71,22 +53,22 @@ export default function EditorPane({
   onExport,
   onOpenWiki,
 }: Props) {
+  const { t } = useI18n()
+  const formatItems = useFormatItems()
+
   if (!note) {
     return (
       <section className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)]">
-        <div className="flex min-h-0 flex-col items-center justify-center gap-5 rounded-2xl border border-white/10 bg-[#080a14]/50 px-8 text-center">
-          <p className="max-w-sm text-sm leading-relaxed text-white/40">
-            This vault lives in your browser. Create a note to start writing — everything is saved
-            locally as you type.
-          </p>
+        <div className="flex min-h-0 flex-col items-center justify-center gap-5 rounded-xl border border-line bg-panel px-8 text-center">
+          <p className="max-w-sm text-[13px] leading-relaxed text-ink-3">{t('empty.text')}</p>
           <GlassButton
             material="tinted"
-            size="lg"
-            className="bg-indigo-500 text-white"
-            icon={<Plus className="size-[18px]" />}
+            size="md"
+            className="bg-solid text-solid-ink"
+            icon={<Plus className="size-4" />}
             onClick={onNewNote}
           >
-            New note
+            {t('common.newNote')}
           </GlassButton>
         </div>
       </section>
@@ -105,23 +87,23 @@ export default function EditorPane({
         onNewNote={onNewNote}
       />
 
-      <div className="flex h-14 min-w-0 items-center gap-2 px-0.5">
+      <div className="flex h-10 min-w-0 items-center gap-2">
         <GlassTabs
           options={[
-            { value: 'write', label: 'Write' },
-            { value: 'read', label: 'Read' },
+            { value: 'write', label: t('view.write') },
+            { value: 'read', label: t('view.read') },
           ]}
           value={view}
           onValueChange={(next) => {
             if (next === 'write' || next === 'read') onToggleView(next)
           }}
-          aria-label="Note view"
-          size="md"
+          aria-label={t('view.label')}
+          size="sm"
         />
 
         <div className="hidden min-w-0 lg:block">
-          <GlassButtonGroup aria-label="Formatting" size="md">
-            {formatting.map((item) => (
+          <GlassButtonGroup aria-label={t('format.label')} size="sm">
+            {formatItems.map((item) => (
               <GlassButtonGroupItem
                 key={item.action}
                 reveal={item.label}
@@ -139,30 +121,36 @@ export default function EditorPane({
 
         <GlassActionButton
           material="tinted"
-          size="md"
-          className="bg-emerald-500 text-white"
-          icon={<Download className="size-4" />}
-          pendingLabel="Exporting"
-          successLabel="Exported"
+          size="sm"
+          className="bg-solid text-solid-ink"
+          icon={<Download className="size-3.5" />}
+          pendingLabel={t('export.pending')}
+          successLabel={t('export.success')}
           resetAfter={2600}
           onAction={onExport}
         >
-          Export
+          {t('export.button')}
         </GlassActionButton>
       </div>
 
-      <div className="relative min-h-0 min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-[#080a14]/50">
+      <div className="relative min-h-0 min-w-0 overflow-hidden rounded-xl border border-line bg-panel">
         {view === 'write' ? (
           <MarkdownEditor
             key={note.id}
             ref={editorRef}
             doc={note.content}
             settings={settings}
+            pageWidth={settings.pageWidth}
+            placeholderLabel={t('editor.placeholder')}
             onChange={onChange}
             onOpenWiki={onOpenWiki}
           />
         ) : (
-          <ReadingView content={note.content} onOpenWiki={onOpenWiki} />
+          <ReadingView
+            content={note.content}
+            pageWidth={settings.pageWidth}
+            onOpenWiki={onOpenWiki}
+          />
         )}
       </div>
     </section>

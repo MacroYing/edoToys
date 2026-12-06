@@ -12,11 +12,14 @@ import {
 } from '@codemirror/view'
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
+import type { EditorFont, PageWidth } from '@/lib/settings'
 import { livePreview } from './live-preview'
 
 export type EditorSettings = {
   fontSize: number
   lineNumbers: boolean
+  editorFont: EditorFont
+  spellcheck: boolean
 }
 
 export type EditorHandle = {
@@ -30,6 +33,8 @@ export type EditorHandle = {
 type Props = {
   doc: string
   settings: EditorSettings
+  pageWidth: PageWidth
+  placeholderLabel: string
   onChange: (next: string) => void
   onOpenWiki?: (title: string) => void
 }
@@ -38,26 +43,22 @@ const baseTheme = EditorView.theme({
   '&': {
     height: '100%',
     backgroundColor: 'transparent',
-    color: 'rgba(238, 241, 255, 0.92)',
+    color: 'var(--app-ink)',
+    fontFamily: 'var(--editor-font)',
   },
   '&.cm-focused': { outline: 'none' },
-  '.cm-scroller': { fontFamily: 'inherit', lineHeight: '1.78', overflow: 'auto' },
-  '.cm-content': { padding: '26px 0 120px', caretColor: '#c7d2fe' },
-  '.cm-line': { padding: '0 2px' },
-  '.cm-cursor, .cm-dropCursor': { borderLeftColor: '#c7d2fe' },
+  '.cm-scroller': { fontFamily: 'inherit', lineHeight: '1.8', overflow: 'auto' },
+  '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--app-ink)' },
   '.cm-selectionBackground, &.cm-focused .cm-selectionBackground, ::selection': {
-    backgroundColor: 'rgba(129, 140, 248, 0.3)',
+    backgroundColor: 'var(--app-selection)',
   },
-  '.cm-activeLine': { backgroundColor: 'rgba(255, 255, 255, 0.028)' },
   '.cm-gutters': {
     backgroundColor: 'transparent',
     border: 'none',
-    color: 'rgba(255, 255, 255, 0.2)',
-    paddingLeft: '4px',
+    color: 'var(--app-ink-3)',
   },
   '.cm-lineNumbers .cm-gutterElement': { padding: '0 10px 0 0', fontSize: '0.72em' },
-  '.cm-placeholder': { color: 'rgba(255, 255, 255, 0.26)' },
-  '.cm-matchingBracket': { backgroundColor: 'rgba(129, 140, 248, 0.25)' },
+  '.cm-placeholder': { color: 'var(--app-ink-3)' },
 })
 
 function applyWrap(view: EditorView, before: string, after = before) {
@@ -73,38 +74,38 @@ function applyWrap(view: EditorView, before: string, after = before) {
 }
 
 const MarkdownEditor = forwardRef<EditorHandle, Props>(function MarkdownEditor(
-  { doc, settings, onChange, onOpenWiki },
+  { doc, settings, pageWidth, placeholderLabel, onChange, onOpenWiki },
   ref,
 ) {
   const hostRef = useRef<HTMLDivElement | null>(null)
   const viewRef = useRef<EditorView | null>(null)
   const onChangeRef = useRef(onChange)
   const onOpenWikiRef = useRef(onOpenWiki)
-  const settingsRef = useRef(settings)
-  const [lineNumbersCompartment] = useState(() => new Compartment())
-  const [lineNumbersExt, setLineNumbersExt] = useState<Extension>(() =>
-    settings.lineNumbers ? lineNumbers() : [],
-  )
 
   onChangeRef.current = onChange
   onOpenWikiRef.current = onOpenWiki
-  settingsRef.current = settings
 
+  const [lineNumbersCompartment] = useState(() => new Compartment())
+  const [spellcheckCompartment] = useState(() => new Compartment())
   const docRef = useRef(doc)
+  const initialSettings = useRef(settings)
 
   useEffect(() => {
     const host = hostRef.current
     if (!host) return
+    const initial = initialSettings.current
 
-    const lineNumbersConfiguration = lineNumbersExt
     const extensions: Extension[] = [
       history(),
       drawSelection(),
       highlightActiveLine(),
-      lineNumbersCompartment.of(lineNumbersConfiguration),
+      lineNumbersCompartment.of(initial.lineNumbers ? lineNumbers() : []),
+      spellcheckCompartment.of(
+        EditorView.contentAttributes.of({ spellcheck: String(initial.spellcheck) }),
+      ),
       markdown({ base: markdownLanguage }),
       EditorView.lineWrapping,
-      placeholder('Start writing…'),
+      placeholder(placeholderLabel),
       baseTheme,
       keymap.of([
         ...defaultKeymap,
@@ -143,13 +144,22 @@ const MarkdownEditor = forwardRef<EditorHandle, Props>(function MarkdownEditor(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  const lineNumbersKey = settings.lineNumbers
+  const spellcheckKey = settings.spellcheck
+
   useEffect(() => {
-    const view = viewRef.current
-    if (!view) return
-    const next = settings.lineNumbers ? lineNumbers() : []
-    setLineNumbersExt(next)
-    view.dispatch({ effects: lineNumbersCompartment.reconfigure(next) })
-  }, [settings.lineNumbers, lineNumbersCompartment])
+    viewRef.current?.dispatch({
+      effects: lineNumbersCompartment.reconfigure(lineNumbersKey ? lineNumbers() : []),
+    })
+  }, [lineNumbersKey, lineNumbersCompartment])
+
+  useEffect(() => {
+    viewRef.current?.dispatch({
+      effects: spellcheckCompartment.reconfigure(
+        EditorView.contentAttributes.of({ spellcheck: String(spellcheckKey) }),
+      ),
+    })
+  }, [spellcheckKey, spellcheckCompartment])
 
   useImperativeHandle(
     ref,
@@ -228,7 +238,12 @@ const MarkdownEditor = forwardRef<EditorHandle, Props>(function MarkdownEditor(
     '--editor-font-size': `${settings.fontSize}px`,
   } as CSSProperties
 
-  return <div ref={hostRef} className="editor-host h-full" style={style} />
+  return (
+    <div ref={hostRef} className="editor-host h-full"
+      data-font={settings.editorFont}
+      data-width={pageWidth}
+      style={style} />
+  )
 })
 
 export default MarkdownEditor

@@ -55,7 +55,7 @@ const wikiLink = {
 marked.setOptions({ gfm: true, breaks: false })
 marked.use({ extensions: [wikiLink] })
 
-export function renderMarkdown(source: string): string {
+export function renderMarkdown(source: string, copyLabel = 'Copy'): string {
   const used = new Map<string, number>()
   const renderer = new marked.Renderer()
 
@@ -81,7 +81,7 @@ export function renderMarkdown(source: string): string {
   renderer.code = function code(this: RendererThis, token) {
     const language = String(token.lang ?? '').trim().split(/\s+/)[0] ?? ''
     const langClass = language ? ` language-${escapeHtml(language)}` : ''
-    return `<pre class="code-block"><code class="code${langClass}">${escapeHtml(token.text)}</code><button type="button" class="code-copy" data-copy aria-label="Copy code">Copy</button></pre>\n`
+    return `<pre class="code-block"><code class="code${langClass}">${escapeHtml(token.text)}</code><button type="button" class="code-copy" data-copy aria-label="${escapeHtml(copyLabel)}">${escapeHtml(copyLabel)}</button></pre>\n`
   }
 
   const html = marked.parse(source, { renderer, async: false }) as string
