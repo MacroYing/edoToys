@@ -1,0 +1,5 @@
+{
+  "site": "toys.macroying.cn",
+  "build": "build",
+  "outdir": "deploy"
+}
