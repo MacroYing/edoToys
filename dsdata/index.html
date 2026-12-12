@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-density="comfortable" data-motion="auto">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#f5f5f4" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0f0f0f" media="(prefers-color-scheme: dark)" />
+  <title>DSData — DeepSeek 对话档案</title>
+  <meta name="description" content="在浏览器本地打开 DeepSeek 官方导出的对话数据包，聊天回放、检索与可视化统计。纯静态，不上传数据。" />
+  <link
+    rel="icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23141414'/%3E%3Cpath d='M8 21.5V13l8-4.5 8 4.5v8.5l-8 4.5z' fill='none' stroke='%23fff' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M8 13l8 4.5 8-4.5M16 17.5v9' fill='none' stroke='%23fff' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E"
+  />
+  <link rel="stylesheet" href="js/vendor/katex.min.css" />
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/chat.css" />
+  <link rel="stylesheet" href="css/stats.css" />
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="app-bar">
+      <button class="ds-iconbtn app-bar__menu" id="btn-sidebar" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="打开侧边栏">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+      </button>
+      <a class="app-bar__brand" href="#/chat" aria-label="DSData">
+        <span class="app-bar__logo" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3.5L3 8.2l9 4.8 9-4.8z" /><path d="M3 12.5L12 17.3l9-4.8M3 16.8L12 21.6l9-4.8" /></svg>
+        </span>
+        <span class="stack" style="gap: 0">
+          <span class="app-bar__name" id="brand-name">DSData</span>
+          <span class="app-bar__sub" id="brand-sub">DeepSeek 对话档案</span>
+        </span>
+      </a>
+      <nav class="app-tabs" role="tablist" aria-label="视图">
+        <button class="app-tabs__btn" id="tab-chat" type="button" role="tab" aria-selected="true" aria-controls="view-chat">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-3.4-.66L4 20.5l1.16-4.6A8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 8.5 8.5z" /></svg>
+          <span id="tab-chat-label">对话</span>
+        </button>
+        <button class="app-tabs__btn" id="tab-stats" type="button" role="tab" aria-selected="false" aria-controls="view-stats" tabindex="-1">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>
+          <span id="tab-stats-label">统计</span>
+        </button>
+      </nav>
+      <div class="app-bar__actions">
+        <button class="ds-iconbtn" id="btn-theme" type="button" aria-label="主题">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4" /></svg>
+        </button>
+        <button class="ds-iconbtn" id="btn-import" type="button" aria-label="导入数据">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V9M7.5 13.5L12 9l4.5 4.5" /><path d="M5 4.5h14" /></svg>
+        </button>
+        <button class="ds-iconbtn" id="btn-settings" type="button" aria-label="设置">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l1.7-1.3-1.7-3-2 .8a7.6 7.6 0 0 0-2.6-1.5L14.5 3h-3l-.3 2.5a7.6 7.6 0 0 0-2.6 1.5l-2-.8-1.7 3L6.6 10.5a7.7 7.7 0 0 0 0 3l-1.7 1.3 1.7 3 2-.8a7.6 7.6 0 0 0 2.6 1.5l.3 2.5h3l.3-2.5a7.6 7.6 0 0 0 2.6-1.5l2 .8 1.7-3z" /></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="app-body">
+      <button class="scrim" id="scrim" type="button" tabindex="-1" aria-label="关闭侧边栏" aria-hidden="true" hidden></button>
+
+      <aside class="app-sidebar" id="sidebar" aria-label="对话列表">
+        <div class="app-sidebar__head">
+          <div class="app-sidebar__search" role="search">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.4-4.4" /></svg>
+            <input class="ds-input" id="search-input" type="search" placeholder="搜索对话标题…" autocomplete="off" spellcheck="false" aria-label="搜索对话标题" />
+            <button class="ds-iconbtn ds-iconbtn--sm app-sidebar__search-clear" id="search-clear" type="button" aria-label="清空">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+          </div>
+          <div class="app-sidebar__meta">
+            <span id="session-count"></span>
+            <span class="spacer"></span>
+            <select class="ds-select" id="sort-select" aria-label="排序" style="height: 30px; min-width: 0; padding: 0 26px 0 10px; font-size: 0.8em"></select>
+          </div>
+        </div>
+        <nav class="app-sidebar__list" id="session-list" aria-label="对话列表"></nav>
+      </aside>
+
+      <main class="app-main" id="app-main">
+        <section class="view" id="view-chat" role="tabpanel" aria-labelledby="tab-chat">
+          <div class="welcome" id="welcome">
+            <div class="welcome__inner">
+              <div class="welcome__head">
+                <span class="welcome__eyebrow" data-t="welcome.eyebrow">本地运行</span>
+                <h1 class="welcome__title" data-t="welcome.title">打开你的 DeepSeek 对话档案</h1>
+                <p class="welcome__lede" data-t="welcome.lede">所有解析都在本地浏览器完成，数据不会上传到任何服务器。</p>
+              </div>
+
+              <div class="dropzone" id="dropzone">
+                <div class="dropzone__icon" aria-hidden="true">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5M7.5 9.5L12 5l4.5 4.5" /><path d="M4.5 15.5v2.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2.5" /></svg>
+                </div>
+                <div class="dropzone__title" data-t="welcome.dropTitle">松开以导入对话数据</div>
+                <div class="dropzone__hint" data-t="welcome.dropDesc">支持 DeepSeek 官方导出的 .zip 数据包</div>
+                <div class="dropzone__actions">
+                  <button class="ds-btn ds-btn--filled ds-btn--lg" type="button" data-act="pick">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V9M7.5 13.5L12 9l4.5 4.5" /><path d="M5 4.5h14" /></svg>
+                    <span data-t="welcome.startImport">选择 zip 数据包</span>
+                  </button>
+                  <button class="ds-btn ds-btn--tonal ds-btn--lg" type="button" data-act="demo">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z" /></svg>
+                    <span data-t="welcome.demo">载入示例数据</span>
+                  </button>
+                </div>
+                <div class="dim" style="font-size: 0.8em" data-t="welcome.note">较大的导出包（例如 70MB 以上）需要一些解析时间，请保持页面开启。</div>
+              </div>
+
+              <div class="feature-grid" data-t="welcome.features"></div>
+
+              <div class="welcome__foot" data-t="welcome.foot">
+                <span>数据只在本地解析和存储（IndexedDB），不会发送到网络。</span>
+              </div>
+            </div>
+          </div>
+          <div class="view" id="chat-root" hidden></div>
+        </section>
+
+        <section class="view" id="view-stats" role="tabpanel" aria-labelledby="tab-stats" hidden>
+          <div class="view" id="stats-root"></div>
+          <div class="ds-empty" id="stats-empty" hidden></div>
+        </section>
+      </main>
+    </div>
+
+    <div class="toast-stack" id="toasts" aria-live="polite" aria-atomic="false"></div>
+  </div>
+
+  <input id="file-input" type="file" accept=".zip,.json,application/zip,application/json" hidden />
+  <div class="drop-hint" id="drop-hint" hidden>
+    <div class="drop-hint__inner">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V5M7.5 9.5L12 5l4.5 4.5" /><path d="M4.5 15.5v2.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2.5" /></svg>
+      <span>松开以导入对话数据</span>
+    </div>
+  </div>
+
+  <div class="import-overlay" id="import-overlay" hidden>
+    <div class="import-card" role="dialog" aria-modal="true" aria-labelledby="import-title">
+      <div class="import-card__title" id="import-title">正在导入</div>
+      <div class="import-card__phase">
+        <span id="import-phase">读取数据包…</span>
+        <span id="import-counter" class="dim"></span>
+      </div>
+      <div class="progress-track progress-track--indeterminate" id="import-progress">
+        <div class="progress-track__fill" id="import-fill"></div>
+      </div>
+      <div class="dim" style="font-size: 0.8em">所有解析都在本地完成，请保持页面开启。</div>
+      <div class="import-card__actions">
+        <button class="ds-btn ds-btn--text ds-btn--sm" id="import-cancel" type="button">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <dialog class="ds-dialog ds-dialog--wide" id="settings-dialog" aria-labelledby="settings-title">
+    <div class="ds-dialog__head">
+      <div class="ds-dialog__title" id="settings-title">设置</div>
+      <button class="ds-iconbtn" id="settings-close" type="button" aria-label="关闭" data-close>
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </div>
+    <div class="ds-dialog__sub">所有设置都保存在本地浏览器中</div>
+    <div class="settings-tabs" id="settings-tabs" role="tablist" aria-label="设置分类"></div>
+    <div class="ds-dialog__body" id="settings-body"></div>
+    <div class="ds-dialog__foot">
+      <button class="ds-btn ds-btn--filled" id="settings-done" type="button">完成</button>
+    </div>
+  </dialog>
+
+  <!-- vendor libraries (all local, no CDN) -->
+  <script src="js/vendor/jszip.min.js"></script>
+  <script src="js/vendor/marked.umd.js"></script>
+  <script src="js/vendor/purify.min.js"></script>
+  <script src="js/vendor/katex.min.js"></script>
+  <script src="js/vendor/auto-render.min.js"></script>
+  <script src="js/vendor/highlight.min.js"></script>
+  <!-- app modules -->
+  <script src="js/util.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/normalize.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/settings.js"></script>
+  <script src="js/chat.js"></script>
+  <script src="js/stats.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

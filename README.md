@@ -1,12 +1,46 @@
-# Liquid Notes
+# edoToyS
 
-An Obsidian-style markdown vault that lives in your browser, wrapped in real liquid glass — the chrome around the notes is the [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) kit, drawn in WebGL2 with refraction and dispersion rather than a CSS blur.
+Small client-side toys, hosted as static pages on [热铁盒 (Retinbox)](https://docs.retiehe.com/host/):
+
+| Toy | Path | What it is |
+| --- | --- | --- |
+| **DSData** | [/dsdata/](https://toys.macroying.cn/dsdata/) | Read a DeepSeek official export `.zip`: chat replay, search, and visual statistics. |
+| **Liquid Notes** | [/notes/](https://toys.macroying.cn/notes/) | Obsidian-style markdown vault wrapped in real liquid glass. |
+
+Everything runs in the browser. No accounts, no servers, no data leaves the device.
+
+---
+
+## DSData
+
+**Live:** <https://toys.macroying.cn/dsdata/>
+
+Open the `.zip` you get from DeepSeek (Settings → Data → Export) and explore it locally.
+
+- **Direct `.zip` import** — parses `manifest.json`, `chat_sessions/*.json` and the attachment folders with JSZip; also accepts a `.json` backup exported by the app.
+- **Chat replay** — user/assistant bubbles, thinking blocks with elapsed time, web search results, opened pages, file/image attachments, KaTeX math, syntax-highlighted code, and a branch pager for regenerated messages.
+- **Visual statistics** — activity timeline, calendar heatmap, top sessions, messages by hour/weekday, thinking ratio, tool/search usage, attachments, and a sortable session table; CSV / JSON export and copyable summary.
+- **Deep settings** — theme, language, density, font scale, motion, bubble/document/compact layout, font size, line height, per-fragment visibility (thinking, tools, search, files), code wrapping, long-text threshold, token badges, and full data/cache controls.
+- **Offline-first** — IndexedDB cache (sessions + attachments) so a reload reopens the old dataset without re-importing; export/import of backups and settings.
+- **Monochrome design** — black/white/gray Material Design 3 tokens, light + dark, responsive down to phones.
+
+The 「Load sample data」 button opens a small synthetic export (36 fabricated conversations, no real user data) so the UI can be explored without importing your own archive.
+
+Plain HTML/CSS/JS — no build step. Sources are in [`dsdata/`](dsdata/) (`js/normalize.js` parses the export, `js/store.js` handles import and IndexedDB, `js/chat.js` renders conversations, `js/stats.js` draws the dashboard). Vendored libraries: JSZip, marked, DOMPurify, KaTeX, highlight.js.
+
+To serve locally: `python3 -m http.server 8080` from the repository root, then open `/dsdata/`.
+
+---
+
+## Liquid Notes
 
 **Live:** <https://toys.macroying.cn/notes/>
 
+An Obsidian-style markdown vault that lives in your browser, wrapped in real liquid glass — the chrome around the notes is the [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) kit, drawn in WebGL2 with refraction and dispersion rather than a CSS blur.
+
 ![Liquid Notes](preview.png)
 
-## What it does
+### What it does
 
 - **Light & dark** — a black-and-white interface with a light theme, a dark theme, or follow the system; the glass chrome follows the theme too.
 - **English / 中文** — switch the interface language in Settings → General (or leave it on System).
@@ -22,40 +56,43 @@ An Obsidian-style markdown vault that lives in your browser, wrapped in real liq
 - **Responsive** — sidebar becomes a drawer on phones, inspector appears on wide screens; touch-friendly toolbar.
 - **Minimal shell** — monochrome panels and hairline borders, glass only on the controls.
 
-## Stack
+### Stack
 
 React 19 + TypeScript + Vite 8 + Tailwind CSS 4, CodeMirror 6 (`@codemirror/lang-markdown` GFM parser, `@lezer/markdown`), `marked` + `dompurify`, Liquid Glass UI components (`@ui-sdk/react` beta) installed verbatim from the kit's registry.
+
+---
 
 ## Development
 
 ```bash
 npm install
-npm run dev        # http://127.0.0.1:5173
+npm run dev        # http://127.0.0.1:5173 (Liquid Notes)
 npm run build      # type-check, build, and pack ./deploy for hosting
 ```
 
-Settings live in `localStorage` under `liquid-notes.settings.v2`.
+DSData has no build step; edit `dsdata/` directly and reload.
 
 ## Deployment
 
-Hosted on [热铁盒网页托管 (Retinbox)](https://docs.retiehe.com/host/) at `toys.macroying.cn/notes/`.
+Hosted on [热铁盒网页托管 (Retinbox)](https://docs.retiehe.com/host/) at `toys.macroying.cn`.
 `rth-host.json` points the auto-deploy CLI at site `toys.macroying.cn`, runs the `build` script, and uploads `deploy/` as the site root:
 
 ```bash
 npm run deploy     # needs RTH_API_KEY in the environment
 ```
 
-`deploy/` contains a small redirect at `/` and the app under `/notes/` (Vite `base: '/notes/'`). Pushing to `main` runs [.github/workflows/deploy.yml](.github/workflows/deploy.yml), which uses the repository secret `RTH_API_KEY`.
+`deploy/` contains a small toy index at `/`, Liquid Notes under `/notes/` (Vite `base: '/notes/'`), and DSData copied verbatim under `/dsdata/`. Pushing to `main` runs [.github/workflows/deploy.yml](.github/workflows/deploy.yml), which uses the repository secret `RTH_API_KEY`.
 
 ## Notes
 
-- Glass needs WebGL2; where it is unavailable the buttons fall back to CSS, while the switch and slider (pure shader controls) stay blank — that is a kit limitation, not a bug in the notes app.
+- Liquid Notes' glass needs WebGL2; where it is unavailable the buttons fall back to CSS, while the switch and slider (pure shader controls) stay blank — that is a kit limitation, not a bug in the notes app.
+- DSData keeps large exports in IndexedDB; browsers may evict that cache under storage pressure (Settings → Data lets you re-import or clear it).
 - Everything is client-side: no accounts, no server, no data leaves the browser.
 
 ## Credits
 
 - [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) by Bilal Gürsen — the component kitchen, installed as-is under `src/components/liquid-glass/`.
+- [JSZip](https://stuk.github.io/jszip/), [marked](https://marked.js.org/), [DOMPurify](https://github.com/cure53/DOMPurify), [KaTeX](https://katex.org/), [highlight.js](https://highlightjs.org/), [mdui](https://www.mdui.org/).
 - [CodeMirror](https://codemirror.net/) and the Lezer markdown grammar.
-- [marked](https://marked.js.org/) and [DOMPurify](https://github.com/cure53/DOMPurify).
 
 MIT — see [LICENSE](LICENSE).

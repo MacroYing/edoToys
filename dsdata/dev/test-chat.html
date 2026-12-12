@@ -1,0 +1,1425 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23111'/%3E%3Cpath d='M9 11h14M9 16h10M9 21h6' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<title>chat viewer · dev harness</title>
+
+<!-- ===== 共享样式（真实应用的加载顺序） ===== -->
+<link rel="stylesheet" href="../css/base.css">
+<link rel="stylesheet" href="../js/vendor/katex.min.css">
+<link rel="stylesheet" href="../css/chat.css">
+
+<!-- 尽早抓错误，便于面板里看到 -->
+<script>
+window.__testErrors = [];
+window.__testWarns = [];
+(function () {
+  window.addEventListener('error', function (ev) {
+    window.__testErrors.push(String((ev && ev.message) || ev || 'unknown error'));
+  });
+  window.addEventListener('unhandledrejection', function (ev) {
+    var r = ev && ev.reason;
+    window.__testErrors.push('unhandledrejection: ' + String((r && r.message) || r || ''));
+  });
+  var ce = console.error.bind(console);
+  console.error = function () {
+    window.__testErrors.push(Array.prototype.map.call(arguments, String).join(' '));
+    ce.apply(null, arguments);
+  };
+  var cw = console.warn.bind(console);
+  console.warn = function () {
+    window.__testWarns.push(Array.prototype.map.call(arguments, String).join(' '));
+    cw.apply(null, arguments);
+  };
+})();
+</script>
+
+<style>
+/* ============================================================= *
+ * 仅测试页使用的样式；聊天内容本身完全由 css/base.css + css/chat.css 决定
+ * ============================================================= */
+* { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--ds-bg);
+  color: var(--ds-text);
+  font-family: var(--ds-font-sans);
+  font-size: 13px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ---------- 顶部测试工具条 ---------- */
+.tb {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--ds-line);
+  background: var(--ds-bg-elevated);
+  color: var(--ds-text-2);
+  font-size: 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+.tb::-webkit-scrollbar { display: none; }
+body.chrome-off .tb { display: none; }
+
+.tb-brand {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 8px;
+  border-right: 1px solid var(--ds-line);
+  color: var(--ds-text);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.tb-brand svg.ds-icon { width: 16px; height: 16px; color: var(--ds-text-2); }
+
+.tb-select,
+.tb-btn,
+.tb-input {
+  flex: none;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--ds-line);
+  border-radius: 8px;
+  background: var(--ds-bg);
+  color: var(--ds-text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.tb-select { max-width: 240px; }
+.tb-btn:hover { background: var(--ds-hover); border-color: var(--ds-line-strong); }
+.tb-btn[aria-pressed="true"] { background: var(--ds-active); border-color: var(--ds-line-strong); }
+.tb-btn--primary { background: var(--ds-invert-bg); color: var(--ds-invert-text); border-color: transparent; }
+.tb-btn--primary:hover { opacity: 0.88; background: var(--ds-invert-bg); border-color: transparent; }
+.tb-input { width: 160px; cursor: text; font-family: var(--ds-mono); font-size: 11px; }
+
+.tb-spacer { flex: 1 1 auto; min-width: 8px; }
+.tb-state {
+  flex: none;
+  font-size: 11px;
+  color: var(--ds-text-3);
+  font-variant-numeric: tabular-nums;
+}
+.tb-state b { color: var(--ds-text); font-weight: 600; }
+
+.stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+#chat-root {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- 设置面板 ---------- */
+.panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 80;
+  width: 372px;
+  max-width: 92vw;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--ds-line-strong);
+  background: var(--ds-bg-elevated);
+  box-shadow: var(--ds-shadow-2);
+  transform: translateX(calc(100% + 20px));
+  visibility: hidden;
+  transition: transform var(--ds-dur-2) var(--ds-ease), visibility var(--ds-dur-2);
+}
+.panel.is-open { transform: none; visibility: visible; }
+
+.pn-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--ds-line);
+}
+.pn-title { flex: 1 1 auto; margin: 0; font-size: 13px; font-weight: 650; }
+.pn-hint { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 400; color: var(--ds-text-3); }
+.pn-close {
+  width: 28px; height: 28px;
+  padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--ds-line);
+  border-radius: 8px;
+  background: var(--ds-bg);
+  color: var(--ds-text);
+  cursor: pointer;
+}
+.pn-close:hover { background: var(--ds-hover); }
+.pn-close svg.ds-icon { width: 15px; height: 15px; }
+
+.pn-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 14px 28px; }
+
+.pn-sec { padding: 12px 0 8px; border-bottom: 1px solid var(--ds-line); }
+.pn-sec:last-child { border-bottom: 0; }
+.pn-sec-title {
+  margin: 0 0 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ds-text-3);
+}
+.pn-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 2px 0;
+}
+.pn-row label { flex: 1 1 auto; min-width: 0; font-size: 12px; color: var(--ds-text); }
+.pn-row .pn-path { display: block; font-family: var(--ds-mono); font-size: 9.5px; color: var(--ds-text-3); }
+.pn-row select,
+.pn-row input[type="number"] {
+  flex: none;
+  max-width: 132px;
+  height: 26px;
+  padding: 0 7px;
+  border: 1px solid var(--ds-line);
+  border-radius: 7px;
+  background: var(--ds-bg);
+  color: var(--ds-text);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.pn-row input[type="range"] { flex: none; width: 120px; accent-color: var(--ds-invert-bg); }
+.pn-val {
+  flex: none;
+  min-width: 40px;
+  text-align: right;
+  font-size: 11px;
+  color: var(--ds-text-2);
+  font-variant-numeric: tabular-nums;
+}
+.pn-check {
+  flex: none;
+  width: 16px; height: 16px;
+  accent-color: var(--ds-invert-bg);
+  cursor: pointer;
+}
+.pn-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.pn-btn {
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--ds-line);
+  border-radius: 7px;
+  background: var(--ds-bg);
+  color: var(--ds-text);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.pn-btn:hover { background: var(--ds-hover); border-color: var(--ds-line-strong); }
+.pn-btn--primary { background: var(--ds-invert-bg); color: var(--ds-invert-text); border-color: transparent; }
+.pn-note { margin: 6px 0 0; font-size: 10.5px; line-height: 1.55; color: var(--ds-text-3); }
+.pn-pre {
+  margin: 6px 0 0;
+  padding: 8px 9px;
+  max-height: 160px;
+  overflow: auto;
+  border: 1px solid var(--ds-line);
+  border-radius: 7px;
+  background: var(--ds-bg);
+  color: var(--ds-text-2);
+  font-family: var(--ds-mono);
+  font-size: 10px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#selftest { list-style: none; margin: 6px 0 0; padding: 0; font-size: 10.5px; }
+#selftest li { display: flex; gap: 6px; padding: 2px 0; line-height: 1.45; color: var(--ds-text-2); }
+#selftest .st { flex: none; width: 34px; font-weight: 700; font-family: var(--ds-mono); }
+#selftest .pass .st { color: var(--ds-success); }
+#selftest .fail .st { color: var(--ds-danger); }
+#selftest .fail { color: var(--ds-text); }
+#log { list-style: none; margin: 6px 0 0; padding: 0; font-size: 10.5px; }
+#log li { padding: 2px 0; color: var(--ds-text-3); overflow-wrap: anywhere; font-family: var(--ds-mono); }
+#log li.err { color: var(--ds-danger); }
+
+/* 窄屏：工具条按钮更紧凑 */
+@media (max-width: 719px) {
+  .tb { height: 42px; gap: 6px; padding: 0 8px; }
+  .tb-brand { display: none; }
+  .tb-select { max-width: 168px; }
+  .tb-input { width: 118px; }
+  .tb-state { display: none; }
+  .panel { width: 100%; max-width: 100%; border-left: 0; }
+}
+</style>
+</head>
+<body>
+
+<!-- ===================== 测试工具条 ===================== -->
+<header class="tb" role="toolbar" aria-label="测试工具条">
+  <span class="tb-brand">
+    <svg class="ds-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-3.4-.66L4 20.5l1.16-4.6A8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 8.5 8.5z"/></svg>
+    chat dev
+  </span>
+  <select id="session-select" class="tb-select" aria-label="选择会话"></select>
+  <button id="btn-stress" class="tb-btn" type="button" title="克隆 15b58d8d 的活动路径成 188 条消息，验证分批加载">压力会话</button>
+  <button id="btn-empty" class="tb-btn" type="button" title="DS.chat.open(null) 空态">空会话</button>
+  <button id="btn-reload" class="tb-btn" type="button" title="重新加载当前会话">重开</button>
+  <span class="tb-state" id="tb-state">加载中…</span>
+  <span class="tb-spacer"></span>
+  <button id="btn-theme" class="tb-btn" type="button" title="循环 auto / light / dark">主题 auto</button>
+  <button id="btn-lang" class="tb-btn" type="button" title="循环 auto / zh / en">语言 auto</button>
+  <button id="btn-panel" class="tb-btn tb-btn--primary" type="button" aria-expanded="false" aria-controls="panel">设置</button>
+</header>
+
+<!-- ===================== 聊天挂载点 ===================== -->
+<main class="stage">
+  <div id="chat-root"></div>
+</main>
+
+<!-- ===================== 设置面板 ===================== -->
+<aside id="panel" class="panel" aria-hidden="true" aria-label="测试设置面板">
+  <header class="pn-head">
+    <h1 class="pn-title">
+      chat.* 设置
+      <span class="pn-hint">所有控件都通过 DS.settings.set 实时生效</span>
+    </h1>
+    <button id="btn-panel-close" class="pn-close" type="button" aria-label="关闭设置面板">
+      <svg class="ds-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </header>
+  <div class="pn-body">
+    <section class="pn-sec">
+      <h2 class="pn-sec-title">当前会话</h2>
+      <div class="pn-pre" id="info">—</div>
+    </section>
+
+    <section class="pn-sec">
+      <h2 class="pn-sec-title">视图与排版</h2>
+      <div id="sec-layout"></div>
+    </section>
+
+    <section class="pn-sec">
+      <h2 class="pn-sec-title">内容显示</h2>
+      <div id="sec-content"></div>
+    </section>
+
+    <section class="pn-sec">
+      <h2 class="pn-sec-title">外观与语言（全局）</h2>
+      <div id="sec-appearance"></div>
+    </section>
+
+    <section class="pn-sec">
+      <h2 class="pn-sec-title">页面跳转 / 定位</h2>
+      <div class="pn-actions">
+        <input id="msg-input" class="tb-input" type="text" placeholder="消息 id" aria-label="消息 id">
+        <button id="btn-goto" class="pn-btn" type="button">定位消息</button>
+        <button id="btn-hash" class="pn-btn" type="button" title="写入 location.hash 再调用 scrollToMessage">写入 hash</button>
+      </div>
+      <p class="pn-note">对应 DS.chat.scrollToMessage(id)；open() 也会读取 location.hash 的 #m-&lt;id&gt;。</p>
+    </section>
+
+    <section class="pn-sec">
+      <h2 class="pn-sec-title">交互自检</h2>
+      <div class="pn-actions">
+        <button id="btn-search" class="pn-btn" type="button">打开搜索</button>
+        <button id="btn-hits-next" class="pn-btn" type="button">下一个命中</button>
+        <button id="btn-search-close" class="pn-btn" type="button">关闭搜索</button>
+      </div>
+      <div class="pn-actions" style="margin-top:6px">
+        <button id="btn-lightbox" class="pn-btn" type="button">打开图片大图</button>
+        <button id="btn-menu" class="pn-btn" type="button">复制菜单</button>
+        <button id="btn-branch" class="pn-btn" type="button">切换分支</button>
+        <button id="btn-refresh" class="pn-btn" type="button">refresh()</button>
+        <button id="btn-lightbox-close" class="pn-btn" type="button">关闭大图</button>
+      </div>
+      <div class="pn-actions" style="margin-top:6px">
+        <button id="btn-selftest" class="pn-btn pn-btn--primary" type="button">运行自检</button>
+      <button id="btn-selftest-more" class="pn-btn" type="button">扩展自检</button>
+        <button id="btn-reset" class="pn-btn" type="button">恢复默认设置</button>
+      </div>
+      <ul id="selftest"></ul>
+    </section>
+
+    <section class="pn-sec">
+      <h2 class="pn-sec-title">设置快照 / 控制台</h2>
+      <pre class="pn-pre" id="settings-json">—</pre>
+      <ul id="log"></ul>
+    </section>
+  </div>
+</aside>
+
+<!-- ===================== 依赖（与 index.html 的 vendor 顺序一致） ===================== -->
+<script src="../js/vendor/marked.umd.js"></script>
+<script src="../js/vendor/purify.min.js"></script>
+<script src="../js/vendor/highlight.min.js"></script>
+<script src="../js/vendor/katex.min.js"></script>
+<script src="../js/vendor/auto-render.min.js"></script>
+
+<script src="../js/util.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/normalize.js"></script>
+<!-- mock-store 必须先于 settings/chat，提供 DS.store 与 fixture 数据 -->
+<script src="./mock-store.js"></script>
+<script src="../js/settings.js"></script>
+<script src="../js/chat.js"></script>
+
+<script>
+/* =================================================================
+ * dev/test-chat.html 测试驱动
+ * 不是应用代码：只负责夹具加载、设置面板、交互按钮、自检与错误采集。
+ * ================================================================= */
+(function () {
+  'use strict'
+
+  var DS = window.DS || (window.DS = {})
+  var params = new URLSearchParams(window.location.search)
+  var state = {
+    sessions: [],
+    current: null,
+    stress: null,
+    stressBase: null,
+    ticking: 0
+  }
+
+  var ALIAS = {
+    branches: '81c8c7e0',
+    story: '15b58d8d',
+    mixed: 'd6f6a332',
+    tools: '9b051d6c',
+    incomplete: '0374f902',
+    filter: 'bf39fb01',
+    image: '053d3299',
+    opens: '00e00ed4',
+    imagegen: 'be621e4e',
+    big: '0ffab4b5',
+    images: '0738466e',
+    plain: '0b6f55fc'
+  }
+
+  function $(sel, root) { return (root || document).querySelector(sel) }
+  function $all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)) }
+  function wait(ms) { return new Promise(function (resolve) { window.setTimeout(resolve, ms || 0) }) }
+  function afterPaint(fn) { requestAnimationFrame(function () { window.setTimeout(fn, 0) }) }
+
+  function logLine(text, isErr) {
+    var log = $('#log')
+    if (!log) return
+    var li = document.createElement('li')
+    if (isErr) li.className = 'err'
+    li.textContent = text
+    log.appendChild(li)
+    while (log.children.length > 60) log.removeChild(log.firstChild)
+  }
+
+  function flushErrors() {
+    var errs = window.__testErrors || []
+    while (errs.length) logLine('ERROR ' + errs.shift(), true)
+    var warns = window.__testWarns || []
+    while (warns.length) logLine('WARN ' + warns.shift(), false)
+  }
+
+  function updateBadge() {
+    var st = $('#tb-state')
+    if (!st) return
+    var msgs = $all('#chat-root .chat-msg').length
+    var marks = $all('#chat-root mark.chat-hit').length
+    var errs = (window.__testErrors || []).length
+    var cur = state.current
+    var label = cur ? (cur.title || '未命名') : (state.stress && state.current === state.stress ? '压力会话' : '空')
+    st.innerHTML = ''
+    st.appendChild(document.createTextNode(label.slice(0, 16) + ' · '))
+    var b = document.createElement('b')
+    b.textContent = msgs + ' msgs'
+    st.appendChild(b)
+    st.appendChild(document.createTextNode(' · marks ' + marks + ' · err ' + errs))
+  }
+
+  /* --------------------------- 夹具 --------------------------- */
+
+  function sessionLabel(s) {
+    var t = (s.title == null ? '' : String(s.title)).trim() || '（未命名）'
+    return t + ' · ' + s.messages.length + '条 · ' + (s.branchCount || 0) + '分支'
+  }
+
+  function fillSessions(sessions) {
+    var sel = $('#session-select')
+    sel.innerHTML = ''
+    sessions.forEach(function (s) {
+      var opt = document.createElement('option')
+      opt.value = s.id
+      opt.textContent = sessionLabel(s)
+      sel.appendChild(opt)
+    })
+  }
+
+  function sessionQuery() {
+    var q = params.get('session')
+    if (!q) return 'big'
+    return ALIAS[q] || q
+  }
+
+  function pickSession() {
+    if (params.get('stress') === '1' || params.get('session') === 'stress') {
+      return { stress: true }
+    }
+    var q = sessionQuery()
+    for (var i = 0; i < state.sessions.length; i++) {
+      if (state.sessions[i].id === q) return { session: state.sessions[i] }
+    }
+    for (var j = 0; j < state.sessions.length; j++) {
+      if (String(state.sessions[j].id).indexOf(q) === 0) return { session: state.sessions[j] }
+    }
+    return { session: state.sessions[0] }
+  }
+
+  function cloneStressSession(base) {
+    var path = base.messages || []
+    if (!path.length) return null
+    var nodes = []
+    var children = {}
+    var roots = []
+    var messages = []
+    var prev = null
+    var copies = 2 // 47 或 94 条 → 188 条
+    for (var k = 0; k < copies; k++) {
+      for (var i = 0; i < path.length; i++) {
+        var src = path[i]
+        var id = 'S' + k + '-' + src.id
+        var copy = {}
+        Object.keys(src).forEach(function (key) { copy[key] = src[key] })
+        copy.id = id
+        copy.parentId = prev
+        copy.branch = null
+        if (src.createdAt) {
+          var t = typeof src.createdAt === 'number' ? src.createdAt : Date.parse(src.createdAt)
+          if (isFinite(t)) copy.createdAt = t + (k + i / path.length) * 86400000
+        }
+        nodes.push(copy)
+        messages.push(copy)
+        if (prev == null) roots.push(id)
+        else (children[prev] || (children[prev] = [])).push(id)
+        prev = id
+      }
+    }
+    return {
+      id: 'stress-' + base.id,
+      title: '压力测试 · ' + messages.length + ' 条消息（' + base.title + '）',
+      pinned: false,
+      createdAt: base.createdAt,
+      updatedAt: base.updatedAt,
+      currentMessageId: messages[messages.length - 1].id,
+      activeLeafId: messages[messages.length - 1].id,
+      nodes: nodes,
+      children: children,
+      roots: roots,
+      messages: messages,
+      messageCount: messages.length,
+      totalMessageCount: messages.length,
+      branchCount: 0,
+      tokens: base.tokens || 0,
+      userMessages: base.userMessages,
+      assistantMessages: base.assistantMessages
+    }
+  }
+
+  /* --------------------------- 会话打开 --------------------------- */
+
+  function currentSessionObject() {
+    if (state.current === state.stress) return state.stress
+    return state.current
+  }
+
+  function openCurrent() {
+    var s = currentSessionObject()
+    DS.chat.open(s)
+    state.ticking = 0
+    updateInfo()
+  }
+
+  function openStress() {
+    var base = null
+    for (var i = 0; i < state.sessions.length; i++) {
+      if (state.sessions[i].id.indexOf('15b58d8d') === 0) base = state.sessions[i]
+    }
+    if (!base) base = state.sessions[1] || state.sessions[0]
+    if (!state.stress) state.stress = cloneStressSession(base)
+    state.current = state.stress
+    DS.chat.open(state.stress)
+    syncSelect()
+    updateInfo()
+  }
+
+  function selectSessionById(id) {
+    for (var i = 0; i < state.sessions.length; i++) {
+      if (state.sessions[i].id === id || state.sessions[i].id.indexOf(id) === 0) {
+        state.current = state.sessions[i]
+        syncSelect()
+        openCurrent()
+        return true
+      }
+    }
+    return false
+  }
+
+  function syncSelect() {
+    var sel = $('#session-select')
+    if (!sel) return
+    if (state.current && state.current !== state.stress) sel.value = state.current.id
+  }
+
+  /* --------------------------- 设置面板 --------------------------- */
+
+  var SELECTS = [
+    ['sec-layout', 'chat.viewMode', '视图模式', [['bubble', '气泡'], ['document', '文档'], ['compact', '紧凑']]],
+    ['sec-layout', 'chat.timeFormat', '时间格式', [['relative', '相对'], ['absolute', '绝对'], ['hidden', '隐藏']]],
+    ['sec-layout', 'chat.codeWrap', '代码换行', [['wrap', '换行'], ['scroll', '横向滚动']]],
+    ['sec-content', 'chat.showThinking', '思考块', [['auto', '自动'], ['expanded', '展开'], ['collapsed', '折叠'], ['hidden', '隐藏']]],
+    ['sec-content', 'chat.showTools', '工具卡', [['show', '展开'], ['collapsed', '折叠'], ['hidden', '隐藏']]],
+    ['sec-content', 'chat.showSearchResults', '搜索结果', [['show', '展开'], ['collapsed', '折叠'], ['hidden', '隐藏']]],
+    ['sec-content', 'chat.showFiles', '附件', [['inline', '内联'], ['collapsed', '折叠'], ['hidden', '隐藏']]]
+  ]
+
+  var CHECKS = [
+    ['sec-layout', 'chat.markdown', 'Markdown 渲染'],
+    ['sec-content', 'chat.showTokens', '消息 token 徽标'],
+    ['sec-content', 'chat.showAvatars', '助手头像'],
+    ['sec-content', 'chat.showBranchPager', '分支切换器'],
+    ['sec-content', 'chat.showMessageActions', '消息操作按钮']
+  ]
+
+  var RANGES = [
+    ['sec-layout', 'chat.fontSize', '字号', 12, 20, 1, function (v) { return v + 'px' }],
+    ['sec-layout', 'chat.lineHeight', '行高', 1.3, 2.2, 0.05, function (v) { return Number(v).toFixed(2) }]
+  ]
+
+  var NUMS = [
+    ['sec-layout', 'chat.expandLongText', '长文折叠阈值', [0, 200, 500, 1200, 4000, 20000]]
+  ]
+
+  var GLOBALS = [
+    ['sec-appearance', 'theme', '主题', [['auto', 'auto'], ['light', 'light'], ['dark', 'dark']]],
+    ['sec-appearance', 'language', '语言', [['auto', 'auto'], ['zh', '中文'], ['en', 'English']]],
+    ['sec-appearance', 'density', '密度', [['comfortable', '舒适'], ['compact', '紧凑']]],
+    ['sec-appearance', 'motion', '动效', [['auto', 'auto'], ['off', '关闭']]]
+  ]
+
+  function addSelect(host, path, label, options) {
+    var row = document.createElement('div')
+    row.className = 'pn-row'
+    var lab = document.createElement('label')
+    lab.textContent = label
+    var sub = document.createElement('span')
+    sub.className = 'pn-path'
+    sub.textContent = path
+    lab.appendChild(sub)
+    var sel = document.createElement('select')
+    sel.setAttribute('data-path', path)
+    options.forEach(function (pair) {
+      var opt = document.createElement('option')
+      opt.value = pair[0]
+      opt.textContent = pair[1]
+      sel.appendChild(opt)
+    })
+    sel.addEventListener('change', function () {
+      DS.settings.set(path, sel.value)
+      syncControls()
+    })
+    row.appendChild(lab)
+    row.appendChild(sel)
+    host.appendChild(row)
+  }
+
+  function addCheck(host, path, label) {
+    var row = document.createElement('div')
+    row.className = 'pn-row'
+    var lab = document.createElement('label')
+    lab.textContent = label
+    var sub = document.createElement('span')
+    sub.className = 'pn-path'
+    sub.textContent = path
+    lab.appendChild(sub)
+    var box = document.createElement('input')
+    box.type = 'checkbox'
+    box.className = 'pn-check'
+    box.setAttribute('data-path', path)
+    box.addEventListener('change', function () {
+      DS.settings.set(path, box.checked)
+      syncControls()
+    })
+    row.appendChild(lab)
+    row.appendChild(box)
+    host.appendChild(row)
+  }
+
+  function addRange(host, path, label, min, max, step, fmt) {
+    var row = document.createElement('div')
+    row.className = 'pn-row'
+    var lab = document.createElement('label')
+    lab.textContent = label
+    var sub = document.createElement('span')
+    sub.className = 'pn-path'
+    sub.textContent = path
+    lab.appendChild(sub)
+    var val = document.createElement('span')
+    val.className = 'pn-val'
+    val.setAttribute('data-val-for', path)
+    var input = document.createElement('input')
+    input.type = 'range'
+    input.min = String(min)
+    input.max = String(max)
+    input.step = String(step)
+    input.setAttribute('data-path', path)
+    input.addEventListener('input', function () {
+      DS.settings.set(path, Number(input.value))
+      val.textContent = fmt(Number(input.value))
+      syncControls()
+    })
+    row.appendChild(lab)
+    row.appendChild(input)
+    row.appendChild(val)
+    host.appendChild(row)
+  }
+
+  function addNum(host, path, label, values) {
+    var row = document.createElement('div')
+    row.className = 'pn-row'
+    var lab = document.createElement('label')
+    lab.textContent = label
+    var sub = document.createElement('span')
+    sub.className = 'pn-path'
+    sub.textContent = path
+    lab.appendChild(sub)
+    var sel = document.createElement('select')
+    sel.setAttribute('data-path', path)
+    values.forEach(function (v) {
+      var opt = document.createElement('option')
+      opt.value = String(v)
+      opt.textContent = v === 0 ? '不折叠' : String(v)
+      sel.appendChild(opt)
+    })
+    sel.addEventListener('change', function () {
+      DS.settings.set(path, Number(sel.value))
+      syncControls()
+    })
+    row.appendChild(lab)
+    row.appendChild(sel)
+    host.appendChild(row)
+  }
+
+  function buildPanel() {
+    SELECTS.forEach(function (def) { addSelect($('#' + def[0]), def[1], def[2], def[3]) })
+    CHECKS.forEach(function (def) { addCheck($('#' + def[0]), def[1], def[2]) })
+    RANGES.forEach(function (def) { addRange($('#' + def[0]), def[1], def[2], def[3], def[4], def[5], def[6]) })
+    NUMS.forEach(function (def) { addNum($('#' + def[0]), def[1], def[2], def[3]) })
+    GLOBALS.forEach(function (def) { addSelect($('#' + def[0]), def[1], def[2], def[3]) })
+    syncControls()
+  }
+
+  function syncControls() {
+    $all('[data-path]').forEach(function (input) {
+      var path = input.getAttribute('data-path')
+      var value = DS.settings.get(path)
+      if (input.type === 'checkbox') input.checked = !!value
+      else if (input.type === 'range') {
+        input.value = String(value)
+        var val = $('[data-val-for="' + path + '"]')
+        if (val) {
+          if (path === 'chat.fontSize') val.textContent = value + 'px'
+          else if (path === 'chat.lineHeight') val.textContent = Number(value).toFixed(2)
+          else val.textContent = String(value)
+        }
+      } else input.value = String(value)
+    })
+    $('#settings-json').textContent = JSON.stringify(DS.settings.get(), null, 1)
+    $('#btn-theme').textContent = '主题 ' + DS.settings.get('theme')
+    $('#btn-lang').textContent = '语言 ' + DS.settings.get('language')
+  }
+
+  function updateInfo() {
+    var s = state.current
+    var box = $('#info')
+    if (!box) return
+    if (!s) {
+      box.textContent = '（空会话）'
+      return
+    }
+    var pathLen = $all('#chat-root .chat-msg').length
+    var branchPagers = $all('#chat-root .chat-branch').length
+    var collapsed = $all('#chat-root .chat-collapse-body:not([hidden])').length
+    var searchOpen = !$('#chat-searchbar') || !$('#chat-searchbar').hidden
+    box.textContent = [
+      'title: ' + ((s.title == null ? '' : String(s.title)).trim() || '（未命名）'),
+      'id: ' + s.id,
+      'nodes: ' + (s.nodes ? s.nodes.length : 0) + ' · path: ' + pathLen + ' · branches: ' + (s.branchCount || 0),
+      'branchPagers: ' + branchPagers + ' · shownThink/tool bodies: ' + collapsed + ' · searchbar: ' + searchOpen,
+      'files: ' + (s.fileCount || 0) + ' · tools: ' + (s.toolCalls || 0) + ' · 状态: ' + (s.status || '—')
+    ].join('\n')
+  }
+
+  /* --------------------------- 交互按钮 --------------------------- */
+
+  function chatRoot() { return $('#chat-root') }
+
+  function openSearchWith(q) {
+    var toggle = $('.chat-head-actions button', chatRoot())
+    if (toggle) toggle.click()
+    afterPaint(function () {
+      var input = $('.chat-search-input', chatRoot())
+      if (!input) return
+      input.focus()
+      input.value = q || '我'
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
+
+  function closeSearch() {
+    var btns = $all('.chat-searchbar .chat-search-btn', chatRoot())
+    if (btns.length) btns[btns.length - 1].click()
+  }
+
+  function nextHit() {
+    var btns = $all('.chat-searchbar .chat-search-btn', chatRoot())
+    if (btns.length > 1) btns[1].click()
+  }
+
+  function openFirstLightbox() {
+    var thumb = $('.chat-file-image', chatRoot())
+    if (thumb) thumb.click()
+  }
+
+  function openFirstMenu() {
+    var btn = $('.chat-act', chatRoot())
+    if (btn) btn.click()
+  }
+
+  function clickBranch(dir) {
+    var btns = $all('.chat-branch-btn:not(:disabled)', chatRoot())
+    if (!btns.length) return false
+    var btn = dir < 0 ? btns[0] : btns[btns.length - 1]
+    btn.click()
+    return true
+  }
+
+  function firstMessageId() {
+    var first = $('.chat-msg', chatRoot())
+    return first ? first.getAttribute('data-mid') : ''
+  }
+
+  /* --------------------------- 自检 --------------------------- */
+
+  function recordPass(results, name, cond, detail) {
+    results.push({ name: name, pass: !!cond, detail: detail || '' })
+  }
+
+  async function selftest() {
+    var results = []
+    var errs = function () { return (window.__testErrors || []).length }
+
+    // 使用覆盖最好的会话：26 条路径消息、工具卡、附件、分支、INCOMPLETE
+    var big = null
+    for (var i = 0; i < state.sessions.length; i++) {
+      if (state.sessions[i].id.indexOf('0ffab4b5') === 0) big = state.sessions[i]
+    }
+    if (!big) big = state.sessions[0]
+    state.current = big
+    syncSelect()
+    try { DS.chat.open(big) } catch (e) { recordPass(results, 'open 会话', false, String(e)) }
+    await wait(250)
+
+    var root = chatRoot()
+    recordPass(results, '挂载 .chat-app', !!$('.chat-app', root))
+    recordPass(results, '消息数量 > 0', $all('.chat-msg', root).length > 0, String($all('.chat-msg', root).length))
+    recordPass(results, '消息 id / data-mid 完整', $all('.chat-msg', root).every(function (n) {
+      return !!n.id && !!n.getAttribute('data-mid')
+    }))
+    var headText = ($('.chat-head', root) || {}).textContent || ''
+    recordPass(results, '头部无 [object HTML', headText.indexOf('[object ') < 0, headText.trim().slice(0, 90))
+    recordPass(results, '头部 meta 条目 >= 2', $all('.chat-head .chat-meta-item', root).length >= 2)
+    recordPass(results, '标题非空', !!($('.chat-title', root) || {}).textContent)
+
+    // 分支箭头：常驻可见、有 svg、可点击
+    var branchBtns = $all('.chat-branch-btn', root)
+    recordPass(results, '存在分支切换器', $all('.chat-branch', root).length > 0, String($all('.chat-branch', root).length))
+    if (branchBtns.length) {
+      var visible = branchBtns.every(function (b) {
+        var box = b.getBoundingClientRect()
+        var svg = b.querySelector('svg.ds-icon')
+        var cs = window.getComputedStyle(b)
+        return box.width >= 18 && box.height >= 18 && !!svg && svg.getBoundingClientRect().width > 6 &&
+          cs.visibility !== 'hidden' && cs.opacity !== '0'
+      })
+      recordPass(results, '分支按钮常驻可见', visible, branchBtns.length + ' buttons')
+      // 根消息的分支切换会改变首条消息；直接点第一个 pager 的可用箭头
+      var firstPager = $('.chat-branch', root)
+      var pagerBtns = firstPager ? $all('.chat-branch-btn', firstPager) : []
+      var before = firstMessageId()
+      var switched = false
+      for (var bi = pagerBtns.length - 1; bi >= 0; bi--) {
+        if (!pagerBtns[bi].disabled) { pagerBtns[bi].click(); switched = true; break }
+      }
+      await wait(350)
+      recordPass(results, '分支切换改变路径', switched && firstMessageId() !== '' && firstMessageId() !== before,
+        'before=' + before + ' after=' + firstMessageId())
+    }
+
+    // 设置实时生效：viewMode
+    var chatAppEl = $('.chat-app', root)
+    var beforeView = chatAppEl.getAttribute('data-view')
+    var wantView = beforeView === 'compact' ? 'bubble' : 'compact'
+    DS.settings.set('chat.viewMode', wantView)
+    await wait(320)
+    recordPass(results, 'viewMode 实时切换', chatAppEl.getAttribute('data-view') === wantView, beforeView + '->' + wantView)
+    DS.settings.set('chat.viewMode', beforeView || 'bubble')
+    await wait(250)
+
+    // 长文折叠：阈值调小后出现 .chat-expand，点击可展开/收起
+    DS.settings.set('chat.expandLongText', 80)
+    await wait(320)
+    var expandBtn = $('.chat-expand', root)
+    recordPass(results, '长文折叠按钮出现', !!expandBtn)
+    if (expandBtn) {
+      var body = expandBtn.parentNode.querySelector('.chat-content')
+      expandBtn.click()
+      await wait(80)
+      recordPass(results, '点击展开取消裁剪', !body.classList.contains('is-clipped'))
+      expandBtn.click()
+      await wait(80)
+      recordPass(results, '再次点击恢复折叠', body.classList.contains('is-clipped'))
+    }
+    DS.settings.set('chat.expandLongText', 4000)
+    await wait(250)
+
+    // 搜索
+    openSearchWith('的')
+    await wait(700)
+    var marks = $all('mark.chat-hit', root).length
+    recordPass(results, '搜索高亮命中', marks > 0, 'marks=' + marks)
+    var countText = ($('.chat-search-count', root) || {}).textContent || ''
+    recordPass(results, '命中计数显示', /\d+\s*\/\s*\d+/.test(countText), countText)
+    nextHit()
+    await wait(200)
+    recordPass(results, '下一个命中仍高亮', $all('mark.chat-hit.is-current', root).length <= 1)
+    closeSearch()
+    await wait(450) // 等搜索带来的平滑滚动结束，否则 scroll 会关掉后面打开的复制菜单
+    recordPass(results, '关闭搜索清除高亮', $all('mark.chat-hit', root).length === 0)
+
+    // 复制菜单
+    openFirstMenu()
+    await wait(200)
+    recordPass(results, '复制菜单打开', !!$('.chat-copy-menu'))
+    var menu = $('.chat-copy-menu')
+    if (menu && menu.parentNode) menu.parentNode.removeChild(menu)
+
+    // 图片大图（分支切换可能换到另一条根路径，先重开主会话）
+    var thumb = $('.chat-file-image', root)
+    if (!thumb) {
+      DS.chat.open(big)
+      await wait(700)
+      thumb = $('.chat-file-image', root)
+    }
+    if (thumb) {
+      await wait(1200) // 等 ObjectURL + img decode
+      openFirstLightbox()
+      await wait(250)
+      recordPass(results, '图片大图打开', !!($('.chat-lightbox') && !$('.chat-lightbox').hidden))
+      var closeBtn = $('.chat-lightbox-close')
+      if (closeBtn) closeBtn.click()
+      await wait(200)
+    } else {
+      recordPass(results, '图片附件存在', false, '当前会话无 FILE 图片')
+    }
+
+    // 横向溢出
+    var docOverflow = document.documentElement.scrollWidth - window.innerWidth
+    recordPass(results, '页面无横向溢出', docOverflow <= 1, 'document overflow=' + docOverflow + 'px')
+    var sc = $('.chat-scroll', root)
+    recordPass(results, '聊天区无横向溢出', sc && sc.scrollWidth <= sc.clientWidth + 1,
+      sc ? 'scroll ' + sc.scrollWidth + '/' + sc.clientWidth : 'no scroller')
+
+    // refresh 保留滚动位置
+    if (sc) {
+      sc.scrollTop = Math.round((sc.scrollHeight - sc.clientHeight) / 2)
+      await wait(80)
+      var topBefore = sc.scrollTop
+      DS.chat.refresh()
+      await wait(220)
+      recordPass(results, 'refresh 保留滚动位置', Math.abs(sc.scrollTop - topBefore) <= 4,
+        'before=' + topBefore + ' after=' + sc.scrollTop)
+    }
+
+    // scrollToMessage
+    var msgEls = $all('.chat-msg', root)
+    var targetId = msgEls.length ? (msgEls[Math.min(2, msgEls.length - 1)] || {}).id : ''
+    if (targetId) {
+      var okScroll = DS.chat.scrollToMessage(targetId.slice(2))
+      await wait(1000)
+      var el = document.getElementById(targetId)
+      var inView = false
+      if (el && sc) {
+        var er = el.getBoundingClientRect()
+        var sr = sc.getBoundingClientRect()
+        inView = er.bottom > sr.top && er.top < sr.bottom
+      }
+      recordPass(results, 'scrollToMessage 定位可见', okScroll !== false && inView, targetId)
+    }
+
+    // 空态
+    DS.chat.open(null)
+    await wait(150)
+    recordPass(results, '空会话显示空态', !!$('.chat-empty', root))
+    DS.chat.open(big)
+    await wait(250)
+
+    // 语言切换（英文）
+    DS.settings.set('language', 'en')
+    await wait(350)
+    var roleText = ($('.chat-role', root) || {}).textContent || ''
+    recordPass(results, '英文界面生效', /You|User|Assistant/i.test(roleText), roleText)
+    DS.settings.set('language', 'zh')
+    await wait(350)
+
+    // 附件图片缺失兜底 / 远程图片拦截
+    recordPass(results, '无远程图片请求', $all('#chat-root img[src^="http"]', root).length === 0)
+
+    // 控制台错误
+    recordPass(results, '无控制台错误', errs() === 0, 'errors=' + errs())
+
+    // 渲染输出
+    var list = $('#selftest')
+    list.innerHTML = ''
+    results.forEach(function (r) {
+      var li = document.createElement('li')
+      li.className = r.pass ? 'pass' : 'fail'
+      var st = document.createElement('span')
+      st.className = 'st'
+      st.textContent = r.pass ? 'PASS' : 'FAIL'
+      var tx = document.createElement('span')
+      tx.textContent = r.name + (r.detail ? ' — ' + r.detail : '')
+      li.appendChild(st)
+      li.appendChild(tx)
+      list.appendChild(li)
+    })
+    logLine('自检完成：' + results.filter(function (r) { return r.pass }).length + '/' + results.length + ' 通过',
+      results.some(function (r) { return !r.pass }))
+    syncControls()
+    updateInfo()
+    return results
+  }
+
+  /* ------------------------- 扩展自检（设置项/分批/定位） ------------------------- */
+
+  function findSession(prefix) {
+    for (var i = 0; i < state.sessions.length; i++) {
+      if (state.sessions[i].id.indexOf(prefix) === 0) return state.sessions[i]
+    }
+    return null
+  }
+
+  function visible(el) {
+    if (!el) return false
+    var cs = window.getComputedStyle(el)
+    return cs.display !== 'none' && cs.visibility !== 'hidden'
+  }
+
+  async function selftestMore() {
+    var results = []
+    var root = chatRoot()
+    function record(name, cond, detail) { recordPass(results, name, cond, detail) }
+    async function setCfg(path, value) { DS.settings.set(path, value); await wait(280) }
+
+    // 1) 分批加载（压力会话 188 条）
+    openStress()
+    await wait(1300)
+    var count0 = $all('.chat-msg', root).length
+    record('压力会话初始只渲染一批', count0 > 0 && count0 <= 80, count0 + ' / 188 DOM 消息')
+    var more = $('.chat-load-earlier', root)
+    record('存在「加载更早」按钮', !!more)
+    if (more) {
+      more.click()
+      await wait(400)
+      var count1 = $all('.chat-msg', root).length
+      record('点击加载更早后消息增加', count1 > count0, count0 + ' -> ' + count1)
+    }
+
+    // 2) URL hash 定位
+    var big = findSession('0ffab4b5') || state.sessions[0]
+    state.current = big
+    syncSelect()
+    DS.chat.open(big)
+    await wait(350)
+    var mids = $all('.chat-msg', root).map(function (n) { return n.getAttribute('data-mid') })
+    var targetMid = mids[1] || mids[0]
+    if (targetMid) {
+      location.hash = '#m-' + targetMid
+      DS.chat.open(big)
+      await wait(800)
+      var el = document.getElementById('m-' + targetMid)
+      record('hash #m-<id> 打开后定位消息', !!el && el.classList.contains('is-target'), targetMid)
+      location.hash = ''
+    }
+
+    // 3) Esc 关闭搜索
+    openSearchWith('的')
+    await wait(500)
+    var searchInput = $('.chat-search-input', root)
+    record('搜索框已打开并聚焦', !!searchInput && document.activeElement === searchInput)
+    if (searchInput) {
+      searchInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await wait(300)
+    }
+    var bar = $('.chat-searchbar', root)
+    var inputBox = $('.chat-search-input', root)
+    record('Esc 关闭会话内搜索', !!bar && bar.hidden === true && (!inputBox || !inputBox.offsetParent) &&
+      $all('mark.chat-hit', root).length === 0)
+
+    // 4) 各设置项是否真正生效
+    await setCfg('chat.showThinking', 'hidden')
+    record('showThinking=hidden 不渲染 THINK', $all('.chat-thinking', root).length === 0)
+    await setCfg('chat.showThinking', 'collapsed')
+
+    var toolsSession = findSession('9b051d6c')
+    if (toolsSession) {
+      state.current = toolsSession
+      syncSelect()
+      DS.chat.open(toolsSession)
+      await wait(400)
+      await setCfg('chat.showTools', 'hidden')
+      record('showTools=hidden 不渲染工具卡', $all('.chat-tool', root).length === 0)
+      await setCfg('chat.showTools', 'show')
+      record('showTools=show 渲染并展开工具卡', $all('.chat-tool', root).length > 0 &&
+        $all('.chat-tool-body:not([hidden])', root).length > 0)
+      await setCfg('chat.showSearchResults', 'hidden')
+      record('showSearchResults=hidden 不渲染结果列表', $all('.chat-results', root).length === 0)
+      await setCfg('chat.showTools', 'collapsed')
+      await setCfg('chat.showSearchResults', 'collapsed')
+    }
+
+    var imageSession = findSession('053d3299')
+    if (imageSession) {
+      state.current = imageSession
+      syncSelect()
+      DS.chat.open(imageSession)
+      await wait(500)
+      record('附件默认内联渲染', $all('.chat-files', root).length > 0)
+      await setCfg('chat.showFiles', 'hidden')
+      record('showFiles=hidden 不渲染附件', $all('.chat-files', root).length === 0)
+      await setCfg('chat.showFiles', 'inline')
+    }
+
+    state.current = big
+    syncSelect()
+    DS.chat.open(big)
+    await wait(400)
+    await setCfg('chat.showTokens', false)
+    record('showTokens=false 隐藏 token 徽标', $all('.chat-tokens', root).length === 0)
+    await setCfg('chat.showAvatars', false)
+    record('showAvatars=false 隐藏助手头像', $all('.chat-avatar', root).length === 0)
+    await setCfg('chat.showBranchPager', false)
+    record('showBranchPager=false 隐藏分支切换器', $all('.chat-branch', root).length === 0)
+    await setCfg('chat.showMessageActions', false)
+    record('showMessageActions=false 隐藏操作按钮', $all('.chat-act', root).length === 0)
+    await setCfg('chat.timeFormat', 'hidden')
+    record('timeFormat=hidden 隐藏时间', $all('.chat-time', root).length === 0)
+    await setCfg('chat.markdown', false)
+    record('markdown=false 不再渲染 md 结构', $all('.chat-md table, .chat-md strong, .chat-md pre', root).length === 0)
+    await setCfg('chat.markdown', true)
+    await setCfg('chat.fontSize', 18)
+    var fsVar = window.getComputedStyle($('.chat-app', root)).getPropertyValue('--chat-fs')
+    var mdEl = $('.chat-md', root)
+    var fsPx = mdEl ? parseFloat(window.getComputedStyle(mdEl).fontSize) : 0
+    record('chat.fontSize=18 生效', Math.abs(fsPx - 18) < 0.6, 'computed=' + fsPx + 'px var=' + fsVar.trim())
+
+    // 恢复
+    DS.settings.reset()
+    await wait(350)
+    syncControls()
+    openCurrent()
+    updateInfo()
+
+    var list = $('#selftest')
+    list.innerHTML = ''
+    results.forEach(function (r) {
+      var li = document.createElement('li')
+      li.className = r.pass ? 'pass' : 'fail'
+      var st = document.createElement('span')
+      st.className = 'st'
+      st.textContent = r.pass ? 'PASS' : 'FAIL'
+      var tx = document.createElement('span')
+      tx.textContent = r.name + (r.detail ? ' — ' + r.detail : '')
+      li.appendChild(st)
+      li.appendChild(tx)
+      list.appendChild(li)
+    })
+    logLine('扩展自检：' + results.filter(function (r) { return r.pass }).length + '/' + results.length + ' 通过',
+      results.some(function (r) { return !r.pass }))
+    return results
+  }
+
+  /* --------------------------- 查询参数 --------------------------- */
+
+  function applyQuerySettings() {
+    function set(path, value) { DS.settings.set(path, value) }
+    var map = {
+      view: 'chat.viewMode',
+      thinking: 'chat.showThinking',
+      tools: 'chat.showTools',
+      results: 'chat.showSearchResults',
+      files: 'chat.showFiles',
+      time: 'chat.timeFormat',
+      wrap: 'chat.codeWrap',
+      fs: 'chat.fontSize',
+      lh: 'chat.lineHeight',
+      expand: 'chat.expandLongText',
+      theme: 'theme',
+      lang: 'language',
+      density: 'density',
+      motion: 'motion',
+      scale: 'fontScale'
+    }
+    Object.keys(map).forEach(function (key) {
+      var v = params.get(key)
+      if (v == null) return
+      if (key === 'fs' || key === 'lh' || key === 'expand' || key === 'scale') v = Number(v)
+      set(map[key], v)
+    })
+    ;['tokens', 'avatars', 'pager', 'actions', 'markdown'].forEach(function (key) {
+      var v = params.get(key)
+      if (v == null) return
+      var path = {
+        tokens: 'chat.showTokens',
+        avatars: 'chat.showAvatars',
+        pager: 'chat.showBranchPager',
+        actions: 'chat.showMessageActions',
+        markdown: 'chat.markdown'
+      }[key]
+      set(path, v === '1' || v === 'true')
+    })
+  }
+
+  function afterOpen() {
+    if (params.get('panel') === '1') openPanel(true)
+    if (params.get('chrome') === '0') document.body.classList.add('chrome-off')
+
+    if (params.get('pos') === 'top') {
+      afterPaint(function () {
+        var sc = $('.chat-scroll', chatRoot())
+        if (sc) sc.scrollTop = 0
+      })
+    }
+
+    var q = params.get('q')
+    if (q) openSearchWith(q)
+
+    var ms = params.get('ms')
+    if (ms) {
+      afterPaint(function () {
+        DS.chat.scrollToMessage(ms)
+        var box = $('#msg-input')
+        if (box) box.value = ms
+      })
+    }
+    if (params.get('branch') === '1') {
+      afterPaint(function () { clickBranch(Number(params.get('dir')) < 0 ? -1 : 1) })
+    }
+    if (params.get('lightbox') === '1') {
+      afterPaint(function () {
+        window.setTimeout(openFirstLightbox, 900)
+      })
+    }
+    if (params.get('menu') === '1') afterPaint(openFirstMenu)
+    if (params.get('selftest') === '1') {
+      window.setTimeout(function () { selftest() }, 500)
+    }
+    if (params.get('selftest') === 'more') {
+      window.setTimeout(function () { selftestMore() }, 500)
+    }
+  }
+
+  /* --------------------------- 面板/按钮事件 --------------------------- */
+
+  function openPanel(open) {
+    var panel = $('#panel')
+    var btn = $('#btn-panel')
+    panel.classList.toggle('is-open', !!open)
+    panel.setAttribute('aria-hidden', open ? 'false' : 'true')
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false')
+    if (open) syncControls()
+  }
+
+  function bind() {
+    $('#session-select').addEventListener('change', function (e) {
+      var s = null
+      for (var i = 0; i < state.sessions.length; i++) if (state.sessions[i].id === e.target.value) s = state.sessions[i]
+      if (!s) return
+      state.current = s
+      openCurrent()
+    })
+    $('#btn-stress').addEventListener('click', openStress)
+    $('#btn-empty').addEventListener('click', function () {
+      state.current = null
+      DS.chat.open(null)
+      updateInfo()
+    })
+    $('#btn-reload').addEventListener('click', openCurrent)
+    $('#btn-theme').addEventListener('click', function () {
+      var order = ['auto', 'light', 'dark']
+      var cur = DS.settings.get('theme')
+      DS.settings.set('theme', order[(order.indexOf(cur) + 1) % order.length])
+      syncControls()
+    })
+    $('#btn-lang').addEventListener('click', function () {
+      var order = ['auto', 'zh', 'en']
+      var cur = DS.settings.get('language')
+      DS.settings.set('language', order[(order.indexOf(cur) + 1) % order.length])
+      syncControls()
+      updateInfo()
+    })
+    $('#btn-panel').addEventListener('click', function () {
+      openPanel(!$('#panel').classList.contains('is-open'))
+    })
+    $('#btn-panel-close').addEventListener('click', function () { openPanel(false) })
+    $('#btn-search').addEventListener('click', function () { openSearchWith('的') })
+    $('#btn-hits-next').addEventListener('click', nextHit)
+    $('#btn-search-close').addEventListener('click', closeSearch)
+    $('#btn-lightbox').addEventListener('click', openFirstLightbox)
+    $('#btn-lightbox-close').addEventListener('click', function () {
+      var b = $('.chat-lightbox-close')
+      if (b) b.click()
+    })
+    $('#btn-menu').addEventListener('click', openFirstMenu)
+    $('#btn-branch').addEventListener('click', function () { clickBranch(1) || clickBranch(-1) })
+    $('#btn-refresh').addEventListener('click', function () { DS.chat.refresh(); updateInfo() })
+    $('#btn-reset').addEventListener('click', function () {
+      DS.settings.reset()
+      syncControls()
+      DS.chat.refresh()
+    })
+    $('#btn-goto').addEventListener('click', function () {
+      var id = $('#msg-input').value.trim()
+      if (id) DS.chat.scrollToMessage(id)
+    })
+    $('#btn-hash').addEventListener('click', function () {
+      var id = $('#msg-input').value.trim() || firstMessageId()
+      window.location.hash = '#m-' + id
+      DS.chat.scrollToMessage(id)
+    })
+    $('#btn-selftest').addEventListener('click', function () { selftest() })
+    $('#btn-selftest-more').addEventListener('click', function () { selftestMore() })
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && $('#panel').classList.contains('is-open')) openPanel(false)
+    })
+  }
+
+  /* --------------------------- 启动 --------------------------- */
+
+  function boot() {
+    DS.settings.init()
+    if (params.get('keep') !== '1') DS.settings.reset() // 测试页默认确定性状态
+    applyQuerySettings()
+    buildPanel()
+    bind()
+
+    // 测试夹具的附件文件名带 <uuid>_ 前缀，而 mock-store 用 attachment.name 拼 URL。
+    // 这里只在 mock 模式下兜底一次，不改共享的 dev/mock-store.js。
+    if (DS.store && DS.store.isMock && typeof DS.store.getAttachmentUrl === 'function') {
+      var originalAttachmentUrl = DS.store.getAttachmentUrl.bind(DS.store)
+      DS.store.getAttachmentUrl = function (exportPath) {
+        var file = String(exportPath).split('/').pop()
+        var guessed = '/dsdata-build/fixtures/attachments/' + encodeURIComponent(file)
+        return fetch(guessed)
+          .then(function (res) { return res.ok ? res.blob() : null })
+          .then(function (blob) { return blob ? URL.createObjectURL(blob) : originalAttachmentUrl(exportPath) })
+          .catch(function () { return originalAttachmentUrl(exportPath) })
+      }
+    }
+
+    DS.i18n.onChange && DS.i18n.onChange(function () { updateInfo(); updateBadge() })
+    DS.settings.onChange(function () { syncControls(); updateInfo() })
+
+    DS.chat.mount($('#chat-root'))
+
+    DS.store.init().then(function (data) {
+      state.sessions = (data && data.sessions) || []
+      fillSessions(state.sessions)
+      var picked = pickSession()
+      if (picked.stress) {
+        openStress()
+      } else {
+        state.current = picked.session
+        syncSelect()
+        openCurrent()
+      }
+      syncControls()
+      updateInfo()
+      afterOpen()
+      window.__chatTest = {
+        selftest: selftest,
+        selftestMore: selftestMore,
+        openAlias: function (alias) { return selectSessionById(ALIAS[alias] || alias) },
+        openStress: openStress,
+        firstMessageId: firstMessageId,
+        errors: function () { return (window.__testErrors || []).slice() },
+        state: function () {
+          return {
+            session: state.current ? state.current.id : null,
+            msgs: $all('#chat-root .chat-msg').length,
+            marks: $all('#chat-root mark.chat-hit').length,
+            branchBtns: $all('#chat-root .chat-branch-btn').length,
+            settings: DS.settings.get()
+          }
+        }
+      }
+      window.setTimeout(function () { logLine('fixture ready: ' + state.sessions.length + ' sessions', false) }, 60)
+    }).catch(function (e) {
+      logLine('fixture 加载失败: ' + (e && e.message ? e.message : e), true)
+      DS.chat.open(null)
+    })
+
+    window.setInterval(function () {
+      flushErrors()
+      updateBadge()
+      if (++state.ticking % 8 === 0) updateInfo()
+    }, 500)
+
+    // 面板尺寸变化后刷新滚动锚点
+    var resizeTimer = 0
+    window.addEventListener('resize', function () {
+      window.clearTimeout(resizeTimer)
+      resizeTimer = window.setTimeout(function () { DS.chat.refresh() }, 220)
+    })
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot)
+  else boot()
+})();
+</script>
+</body>
+</html>

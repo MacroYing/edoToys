@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-density="comfortable" data-motion="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DS.stats — dev harness</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../js/vendor/katex.min.css">
+<link rel="stylesheet" href="../css/base.css">
+<link rel="stylesheet" href="../css/stats.css">
+<style>
+  /* dev-harness chrome only: deliberately plain, not part of the app */
+  html, body { height: 100%; }
+  body.dev-harness {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--ds-bg);
+    color: var(--ds-text);
+    font-family: var(--ds-font-sans);
+  }
+  .dev-bar {
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--ds-line);
+    background: var(--ds-bg-elevated);
+    font-size: 13px;
+  }
+  .dev-bar__label { color: var(--ds-text-3); }
+  .dev-bar .ds-btn, .dev-bar .ds-select { font-size: 12px; max-width: 100%; }
+  .dev-bar .ds-select { min-width: 0; }
+  .dev-bar__spacer { flex: 1 1 auto; }
+  .dev-status {
+    flex: 0 0 auto;
+    padding: 4px 12px;
+    font-size: 12px;
+    color: var(--ds-text-3);
+    border-bottom: 1px solid var(--ds-line);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .dev-status[data-kind="error"] { color: var(--ds-danger); }
+  .dev-main { flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; }
+  #stats-root { flex: 1 1 auto; min-height: 0; min-width: 0; width: 100%; display: flex; }
+  .dev-harness .stats { border: 0; }
+</style>
+</head>
+<body class="dev-harness">
+
+<div class="dev-bar" role="toolbar" aria-label="dev harness controls">
+  <span class="dev-bar__label">DS.stats dev</span>
+  <button class="ds-btn ds-btn--tonal ds-btn--sm" type="button" id="dev-global">全局视图</button>
+  <button class="ds-btn ds-btn--tonal ds-btn--sm" type="button" id="dev-session">会话视图</button>
+  <select class="ds-select" id="dev-session-pick" aria-label="选择会话"></select>
+  <span class="dev-bar__spacer"></span>
+  <label class="dev-bar__label" for="dev-theme">主题</label>
+  <select class="ds-select" id="dev-theme">
+    <option value="auto">auto</option>
+    <option value="light">light</option>
+    <option value="dark">dark</option>
+  </select>
+  <label class="dev-bar__label" for="dev-lang">语言</label>
+  <select class="ds-select" id="dev-lang">
+    <option value="zh">中文</option>
+    <option value="en">English</option>
+  </select>
+  <button class="ds-btn ds-btn--text ds-btn--sm" type="button" id="dev-remount">重新挂载</button>
+</div>
+<div class="dev-status" id="dev-status" data-kind="info">loading fixture…</div>
+
+<main class="dev-main">
+  <div id="stats-root"></div>
+</main>
+
+<!-- vendor libraries (all local, same set as index.html) -->
+<script src="../js/vendor/jszip.min.js"></script>
+<script src="../js/vendor/marked.umd.js"></script>
+<script src="../js/vendor/purify.min.js"></script>
+<script src="../js/vendor/katex.min.js"></script>
+<script src="../js/vendor/auto-render.min.js"></script>
+<script src="../js/vendor/highlight.min.js"></script>
+<!-- app modules under test -->
+<script src="../js/util.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/normalize.js"></script>
+<script src="./mock-store.js"></script>
+<script src="../js/settings.js"></script>
+<script src="../js/stats.js"></script>
+
+<script>
+/* dev harness bootstrap — app.js is not loaded on purpose, so provide just the
+ * bridge surface stats.js uses (openSession/openStats/copyText/toast). */
+;(function () {
+  'use strict'
+  var DS = window.DS || (window.DS = {})
+  var statusEl = document.getElementById('dev-status')
+  var pickEl = document.getElementById('dev-session-pick')
+  var rootEl = document.getElementById('stats-root')
+  var lastStatus = ''
+
+  function setStatus (msg, kind) {
+    lastStatus = String(msg)
+    statusEl.textContent = lastStatus
+    statusEl.setAttribute('data-kind', kind || 'info')
+  }
+  function shortId (id) { return id ? id.slice(-6) : '—' }
+
+  var mounted = false
+
+  function currentData () {
+    return (DS.store && DS.store.getData && DS.store.getData()) || (DS.state && DS.state.data) || null
+  }
+  function ensureMounted () {
+    if (mounted) return
+    DS.stats.mount(rootEl)
+    mounted = true
+  }
+  function showGlobal () {
+    ensureMounted()
+    DS.stats.render({ scope: 'global', data: currentData() })
+    setStatus('global · data=' + (currentData() ? currentData().sessions.length : 0) + ' sessions · lang=' + DS.i18n.lang())
+  }
+  function showSession (id) {
+    var data = currentData()
+    var session = (DS.store && DS.store.getSession && DS.store.getSession(id)) || (data && data.sessions.filter(function (s) { return s.id === id })[0])
+    if (!session) { setStatus('session not found: ' + id, 'error'); return }
+    if (pickEl.value !== id) pickEl.value = id
+    ensureMounted()
+    DS.stats.render({ scope: 'session', session: session, data: data })
+    setStatus('session ' + shortId(id) + ' · ' + (session.messages ? session.messages.length : 0) + ' msgs · ' + (session.tokens || 0) + ' tokens')
+  }
+
+  window.DS.app = {
+    openSession: function (id) { showSession(id); return Promise.resolve() },
+    openStats: function (scope, id) { if (scope === 'session' && id) showSession(id); else showGlobal(); return Promise.resolve() },
+    copyText: function (text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text)
+      return Promise.reject(new Error('clipboard unavailable'))
+    },
+    toast: function (text, type) { setStatus(text, type === 'error' ? 'error' : 'info') }
+  }
+
+  function populatePicker (data) {
+    pickEl.innerHTML = ''
+    ;((data && data.sessions) || []).forEach(function (s) {
+      var opt = document.createElement('option')
+      opt.value = s.id
+      var title = s.title || '(untitled)'
+      opt.textContent = title.length > 42 ? title.slice(0, 42) + '…' : title
+      pickEl.appendChild(opt)
+    })
+  }
+
+  function boot () {
+    if (!DS.stats || !DS.stats.mount) { setStatus('DS.stats missing — check script order', 'error'); return }
+    if (!DS.settings) { setStatus('DS.settings missing', 'error'); return }
+    DS.settings.init()
+    // reflect persisted prefs in the dev controls without forcing a repaint
+    var s = DS.settings.get()
+    document.getElementById('dev-theme').value = s.theme || 'auto'
+    document.getElementById('dev-lang').value = DS.i18n.lang()
+    if (DS.settings.onChange) DS.settings.onChange(function () {
+      var cur = DS.settings.get()
+      document.getElementById('dev-theme').value = cur.theme || 'auto'
+      document.getElementById('dev-lang').value = DS.i18n.lang()
+    })
+    if (DS.store && DS.store.init) {
+      setStatus('fetching fixture…')
+      DS.store.init().then(function (data) {
+        populatePicker(data)
+        showGlobal()
+        setStatus('ready · ' + data.sessions.length + ' sessions / ' + (data.meta && data.meta.fixture ? 'fixture' : 'real') + ' · lang=' + DS.i18n.lang())
+      }).catch(function (err) {
+        setStatus('fixture load failed: ' + err.message + ' — is the server rooted at /root/workspace?', 'error')
+        console.error(err)
+      })
+    } else {
+      showGlobal()
+    }
+  }
+
+  document.getElementById('dev-global').addEventListener('click', showGlobal)
+  document.getElementById('dev-session').addEventListener('click', function () {
+    if (pickEl.value) showSession(pickEl.value)
+  })
+  pickEl.addEventListener('change', function () { if (pickEl.value) showSession(pickEl.value) })
+  document.getElementById('dev-theme').addEventListener('change', function (e) {
+    DS.settings.set('theme', e.target.value)
+    setStatus('theme=' + e.target.value)
+  })
+  document.getElementById('dev-lang').addEventListener('change', function (e) {
+    DS.i18n.setLang(e.target.value)
+    DS.settings.set('language', e.target.value)
+    setStatus('lang=' + DS.i18n.lang())
+  })
+  document.getElementById('dev-remount').addEventListener('click', function () {
+    if (mounted) { DS.stats.destroy(); mounted = false }
+    ensureMounted()
+    showGlobal()
+    setStatus('remounted · lang=' + DS.i18n.lang())
+  })
+
+  boot()
+})()
+</script>
+</body>
+</html>
