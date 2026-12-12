@@ -1164,6 +1164,23 @@
   /* --------------------------------------------------------------- boot */
 
   function bindEvents() {
+    // Track how the user interacts so focus rings only appear for keyboard use.
+    document.addEventListener(
+      'pointerdown',
+      function () {
+        document.documentElement.setAttribute('data-input', 'pointer')
+      },
+      true
+    )
+    document.addEventListener(
+      'keydown',
+      function (ev) {
+        if (ev.key === 'Tab' || ev.key === 'Enter' || ev.key === ' ' || ev.key === 'ArrowDown' || ev.key === 'Escape') {
+          document.documentElement.setAttribute('data-input', 'keyboard')
+        }
+      },
+      true
+    )
     els.tabChat.addEventListener('click', function () {
       switchView('chat')
     })
@@ -1261,6 +1278,16 @@
     })
     els.settingsDone.addEventListener('click', function () {
       closeDialog(els.settingsDialog)
+    })
+    if (els.settingsClose) {
+      els.settingsClose.addEventListener('click', function (ev) {
+        ev.preventDefault()
+        closeDialog(els.settingsDialog)
+      })
+    }
+    // tap/click on the dimmed area around the sheet closes it
+    els.settingsDialog.addEventListener('click', function (ev) {
+      if (ev.target === els.settingsDialog) closeDialog(els.settingsDialog)
     })
 
     // i18n / settings reactivity

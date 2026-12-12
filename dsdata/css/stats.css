@@ -275,10 +275,14 @@
   justify-content: space-between;
   gap: 10px;
   margin-bottom: 8px;
+  flex-wrap: wrap;
 }
 
 .stats-panel-titlewrap {
-  min-width: 0;
+  flex: 1 1 12em;
+  /* never let an odd engine/flex-shrink squash the heading into a one-character column */
+  min-width: min(100%, 9em);
+  overflow-wrap: anywhere;
 }
 
 .stats-panel-title {
@@ -302,6 +306,8 @@
   align-items: center;
   gap: 6px;
   flex: 0 0 auto;
+  max-width: 100%;
+  flex-wrap: wrap;
 }
 
 .stats-panel-body {
@@ -1326,6 +1332,23 @@
     padding: 12px 12px 13px;
   }
 
+  /* Block layout on phones: immune to flex-shrink quirks, the heading always
+     gets the full card width and optional actions simply sit underneath. */
+  .stats-panel-head {
+    display: block;
+  }
+
+  .stats-panel-titlewrap {
+    width: 100%;
+    min-width: 0;
+    flex: none;
+  }
+
+  .stats-panel-actions {
+    margin-top: 6px;
+    justify-content: flex-start;
+  }
+
   .stats-controls {
     padding: 9px 10px;
   }
@@ -1357,8 +1380,11 @@
 
 @media (max-width: 479px) {
   .stats-cards {
-    grid-template-columns: minmax(0, 1fr);
     gap: 6px;
+  }
+
+  .stats-card {
+    padding: 9px 10px;
   }
 
   .stats-card-value {
