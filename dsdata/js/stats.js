@@ -2275,7 +2275,8 @@
     for (var li = 0; li <= 4; li++) legend.appendChild(el('span', { class: 'stats-hm-cell stats-hm-legend-cell lv-' + li }))
     legend.appendChild(el('span', { class: 'stats-hm-legend-label', text: t('stats.heatmap.more') }))
     foot.appendChild(legend)
-    var footRow = el('div', { class: 'stats-hm-footrow' }, [foot, el('span', { class: 'stats-hm-hint', text: t('stats.heatmap.clickHint') })])
+    // the click hint already lives in the panel subtitle, avoid printing it twice
+    var footRow = el('div', { class: 'stats-hm-footrow' }, [foot])
     wrap.appendChild(footRow)
     return panel(t('stats.section.heatmap'), t('stats.heatmap.clickHint'), wrap, { className: 'stats-panel--heatmap' })
   }
