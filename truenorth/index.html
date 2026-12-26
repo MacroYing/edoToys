@@ -1020,6 +1020,14 @@
       box-shadow: 0 24px 56px -44px var(--md-shadow);
     }
 
+    .board-scroller {
+      position: relative;
+    }
+
+    .board-pan-hint {
+      display: none;
+    }
+
     .route-map {
       position: absolute;
       inset: 0;
@@ -2082,148 +2090,68 @@
     /* ---------- Responsive ---------- */
 
     @media (max-width: 1199px) {
-      .board {
-        aspect-ratio: auto;
-        overflow: visible;
-        border: 0;
-        border-radius: 0;
-        background-image: none;
-        background-color: transparent;
-        box-shadow: none;
-      }
-
-      .route-map {
-        display: none;
-      }
-
-      .route-list {
-        position: relative;
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-        gap: 3px 14px;
-        margin: 0 0 20px;
-        list-style: none;
-      }
-
-      .route-list li {
-        min-width: 0;
-      }
-
-      .route-list a,
-      .route-list .end {
+      .board-pan-hint {
         display: flex;
         align-items: center;
         gap: 9px;
-        min-height: 42px;
-        padding: 5px 7px;
-        border-radius: 12px;
-        color: inherit;
-        font-size: 0.84rem;
-        font-weight: 700;
-        line-height: 1.2;
-        text-decoration: none;
-        transition: background-color 0.2s ease;
+        margin: -2px 0 12px;
+        color: var(--md-on-surface-variant);
+        font-size: 0.74rem;
+        font-weight: 650;
+        line-height: 1.4;
       }
 
-      .route-list a:hover {
-        background: var(--md-surface-container);
-      }
-
-      .route-list a.is-playing {
+      .board-pan-hint::before {
+        content: "↔";
+        display: inline-grid;
+        width: 27px;
+        height: 27px;
+        flex: none;
+        place-items: center;
+        border-radius: 50%;
         background: var(--md-primary-container);
         color: var(--md-on-primary-container);
-      }
-
-      .route-list .stop-copy {
-        display: flex;
-        flex-direction: column;
-        min-width: 0;
-      }
-
-      .route-list .stop-sub {
-        margin-top: 2px;
-        color: var(--md-on-surface-variant);
-        font-size: 0.58rem;
+        font-size: 0.98rem;
         font-weight: 800;
-        letter-spacing: 0.1em;
-        line-height: 1.15;
-        text-transform: uppercase;
+        line-height: 1;
       }
 
-      .stop-dot {
-        position: relative;
-        display: inline-block;
-        width: 11px;
-        height: 11px;
-        flex: none;
-        border-radius: 50%;
+      .board-scroller {
+        margin-inline: calc(var(--gutter) * -1);
+        padding: 0 var(--gutter) 12px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        overscroll-behavior-x: contain;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-color: color-mix(in srgb, var(--md-primary) 52%, transparent) transparent;
+        scrollbar-width: thin;
+        scroll-padding-inline: var(--gutter);
+        border-radius: 32px;
       }
 
-      .stop-dot--city {
-        border: 2px solid var(--md-primary);
-        background: var(--md-surface-container-lowest);
+      .board-scroller::-webkit-scrollbar {
+        height: 6px;
       }
 
-      .stop-dot--capital {
-        background: var(--md-primary);
-        box-shadow: 0 0 0 2px color-mix(in srgb, var(--md-primary) 24%, transparent);
+      .board-scroller::-webkit-scrollbar-track {
+        background: transparent;
       }
 
-      .stop-dot--scenery {
-        width: 12px;
-        height: 12px;
+      .board-scroller::-webkit-scrollbar-thumb {
+        border-radius: 99px;
+        background: color-mix(in srgb, var(--md-primary) 46%, transparent);
       }
 
-      .stop-dot--scenery::before,
-      .stop-dot--scenery::after {
-        content: "";
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        width: 12px;
-        height: 2px;
-        border-radius: 2px;
-        background: var(--md-tertiary);
-        transform: translate(-50%, -50%) rotate(45deg);
+      .board-scroller .board {
+        width: max(1100px, 100%);
+        min-width: 1100px;
+        max-width: none;
+        margin-inline: 0;
       }
 
-      .stop-dot--scenery::after {
-        transform: translate(-50%, -50%) rotate(-45deg);
-      }
-
-      .notes {
-        position: static;
-        inset: auto;
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-        gap: 13px;
-        pointer-events: auto;
-      }
-
-      .note {
-        position: relative;
-        left: auto;
-        top: auto;
-        width: auto;
-        padding: 17px 18px;
-        border-radius: 22px;
-      }
-
-      .note:hover {
-        transform: translateY(-2px);
-      }
-
-      .note__head {
-        margin-bottom: 8px;
-      }
-
-      .note__title {
-        font-size: 1.12rem;
-      }
-
-      .note li {
-        font-size: 0.94rem;
-        line-height: 1.45;
+      .board-scroller .note {
+        padding: 14px 16px;
+        border-radius: 20px;
       }
 
       .section-head {
@@ -2461,54 +2389,6 @@
       .board-tools {
         width: 100%;
         justify-content: space-between;
-      }
-
-      .route-list {
-        grid-template-columns: 1fr;
-        gap: 0;
-        margin-bottom: 20px;
-      }
-
-      .route-list::before {
-        content: "";
-        position: absolute;
-        top: 18px;
-        bottom: 18px;
-        left: 17px;
-        width: 2px;
-        border-radius: 2px;
-        background: var(--md-primary);
-        opacity: 0.5;
-      }
-
-      .route-list li {
-        position: relative;
-      }
-
-      .route-list a,
-      .route-list .end {
-        min-height: 46px;
-        padding: 6px 6px 6px 0;
-        border-radius: 10px;
-      }
-
-      .stop-dot {
-        width: 12px;
-        height: 12px;
-        margin-left: 12px;
-      }
-
-      .stop-dot--capital {
-        box-shadow: none;
-      }
-
-      .notes {
-        grid-template-columns: 1fr;
-        gap: 12px;
-      }
-
-      .note {
-        padding: 17px 18px;
       }
 
       .colophon {
@@ -2950,8 +2830,12 @@
           Tap any note or station to open it — or play the route.
         </p>
         <p class="visually-hidden" id="filter-status" role="status" aria-live="polite">Showing all 9 notes.</p>
+        <p class="board-pan-hint" id="board-pan-hint">
+          Swipe sideways to explore the full map — every card and station works here too.
+        </p>
 
-        <div class="board" id="board">
+        <div class="board-scroller" id="board-scroller">
+          <div class="board" id="board">
           <svg class="route-map" viewBox="0 0 1000 760" role="group" aria-labelledby="svg-route-title svg-route-desc">
             <title id="svg-route-title">Railway route across Canada</title>
             <desc id="svg-route-desc">A red railway line runs from Vancouver through Jasper, Lake Louise, Edmonton, Winnipeg, Lake Huron, Toronto and Montreal to Halifax. Open circles mark cities, filled dots mark provincial capitals, and crosses mark scenery spots.</desc>
@@ -3223,6 +3107,7 @@
               </ul>
               <button class="note__open" type="button" data-open-note="9" aria-label="Open field note 9: Montreal"></button>
             </article>
+          </div>
           </div>
         </div>
       </div>
@@ -3908,7 +3793,18 @@
       var routeStatus = document.getElementById('route-status');
       var routePath = document.getElementById('route-line');
       var playDot = document.getElementById('route-dot');
+      var boardScroller = document.getElementById('board-scroller');
+      var routeMap = boardScroller ? boardScroller.querySelector('.route-map') : null;
+      var panHint = document.getElementById('board-pan-hint');
       var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      function syncPanHint() {
+        if (!panHint || !boardScroller) return;
+        panHint.hidden = boardScroller.scrollWidth <= boardScroller.clientWidth + 2;
+      }
+
+      syncPanHint();
+      window.addEventListener('resize', syncPanHint, { passive: true });
       var targets = [
         { note: '1', x: 80, y: 520, label: 'Vancouver' },
         { note: '2', x: 235, y: 395, label: 'Jasper' },
@@ -3964,6 +3860,24 @@
         playDot.setAttribute('cy', point.y.toFixed(2));
       }
 
+      function panMapTo(x, y) {
+        if (!boardScroller || !routeMap) return;
+        if (boardScroller.scrollWidth <= boardScroller.clientWidth + 2) return;
+        var scrollerRect = boardScroller.getBoundingClientRect();
+        var mapRect = routeMap.getBoundingClientRect();
+        if (!scrollerRect.width || !mapRect.width) return;
+        var pointX = mapRect.left + (x / 1000) * mapRect.width;
+        var pointY = mapRect.top + (y / 760) * mapRect.height;
+        var pointVisible = pointX > scrollerRect.left + 24 && pointX < scrollerRect.right - 24
+          && pointY > 0 && pointY < window.innerHeight;
+        if (pointVisible) return;
+        var delta = pointX - (scrollerRect.left + scrollerRect.width / 2);
+        boardScroller.scrollBy({
+          left: delta,
+          behavior: reducedMotion ? 'auto' : 'smooth'
+        });
+      }
+
       function setPlayButton(state) {
         if (!playBtn || !playLabel) return;
         playBtn.dataset.state = state;
@@ -3980,6 +3894,7 @@
         });
         var target = targets[index];
         if (!target) return;
+        panMapTo(target.x, target.y);
         if (target.note) {
           Array.prototype.forEach.call(
             document.querySelectorAll('.note[data-note="' + target.note + '"], .route-map [data-note="' + target.note + '"], .route-list [data-note="' + target.note + '"]'),

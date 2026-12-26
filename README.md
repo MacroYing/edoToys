@@ -18,7 +18,7 @@ Everything runs in the browser. No accounts, no servers, no data leaves the devi
 
 A Material You field guide that keeps the composition of MacroYing’s hand-drawn Canadian rail notebook: the two-column title, legend, nine numbered notes, and the Vancouver → Halifax railway map are laid out as one flexible board. It is an interactive reinterpretation rather than a pixel-for-pixel copy.
 
-- **Map-shaped layout** — on wide screens, nine note cards sit around a stylized rail line in roughly the same arrangement as the original spread; below 1200px the map becomes a compact station list and the notes stack into a responsive grid.
+- **Map-shaped layout** — on wide screens, nine note cards sit around a stylized rail line in roughly the same arrangement as the original spread. On phones and tablets the same interactive map stays at a legible scale inside a horizontal pan, with the same cards, stations, filters and route playback.
 - **Material You** — Canadian-red design tokens, tonal surfaces, rounded cards and pill controls. Light and dark themes follow the system by default and can be switched manually, saved in `localStorage` (`truenorth.theme`).
 - **Interactive notes** — open any station or note card to read the full original field note plus extra context and a field tip; filter by cities, scenery or regions; mark notes visited (`truenorth.visited`), or tap “Surprise me”.
 - **Playable route** — “Play route” moves a train from Vancouver to Halifax, highlights each stop and announces the current region; it respects reduced-motion preferences.
