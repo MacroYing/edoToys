@@ -16,12 +16,12 @@ Everything runs in the browser. No accounts, no servers, no data leaves the devi
 
 **Live:** <https://toys.macroying.cn/truenorth/>
 
-A Material You reading of a hand-drawn field notebook: a rail journey from Vancouver to Halifax, with nine numbered field notes, a clickable route map, and a palette pulled from Canadian red and white.
+A Material You reading of MacroYing’s hand-drawn field notebook: the original spread comes across as one ruled sheet, with the Vancouver → Halifax railway line, nine numbered note boxes, and a palette pulled from Canadian red and white.
 
 - **Single-file page** — `truenorth/index.html` contains all markup, styles, SVG icons and vanilla JavaScript. No build step, no external fonts, scripts or images.
-- **Material You feel** — Material 3-style colour roles, tonal surfaces, pill buttons, filter chips, ripples, and a light/dark theme that follows the system until you choose one. The choice is saved in `localStorage` (`truenorth.theme`).
-- **Route + notes** — a schematic railway map (vertical stop list on small screens) links every numbered stop to its field note; field notes can be filtered by city, scenery or region. Halifax appears as the terminal card.
-- **Responsive** — two-column hero, adaptive note grid, swipeable filter chips, and a mobile bottom navigation bar.
+- **Material You feel** — Material 3-style colour roles, tonal note cards, rounded type, and a light/dark theme that follows the system until you choose one. The choice is saved in `localStorage` (`truenorth.theme`).
+- **Route + notes** — a schematic railway map links every numbered stop to its field note. On narrower screens the same content flows as a compact stop list and an adaptive note grid.
+- **Responsive** — a two-column title, a ruled notebook sheet on wide screens, and a clean single-column reading flow on phones.
 - **From the notebook** — title, route shape, legend, note numbering and all nine notes follow MacroYing's original spread (Dec 26, 2026 · No. 250847 · CC BY-NC 4.0).
 
 Source: [`truenorth/index.html`](truenorth/index.html).
