@@ -174,7 +174,7 @@ const landing = `<!doctype html>
             </span>
             <span class="toy-name">True North via Rail</span>
           </div>
-          <p class="toy-desc">从温哥华到哈利法克斯的加拿大铁路手账：九站、九篇笔记，Material You 红白主题。</p>
+          <p class="toy-desc">从温哥华到哈利法克斯的加拿大铁路手绘地图：按原图 1:1 还原，九站、九篇笔记，支持明暗主题。</p>
           <span class="toy-meta">/truenorth</span>
         </a>
         <a class="toy" href="/notes/">

@@ -4,7 +4,7 @@ Small client-side toys, hosted as static pages on [热铁盒 (Retinbox)](https:/
 
 | Toy | Path | What it is |
 | --- | --- | --- |
-| **True North via Rail** | [/truenorth/](https://toys.macroying.cn/truenorth/) | A hand-drawn Canadian rail notebook, rebuilt as a Material You page. |
+| **True North via Rail** | [/truenorth/](https://toys.macroying.cn/truenorth/) | A hand-drawn Canadian rail map, recreated 1:1 as an interactive single page. |
 | **DSData** | [/dsdata/](https://toys.macroying.cn/dsdata/) | Read a DeepSeek official export `.zip`: chat replay, search, and visual statistics. |
 | **Liquid Notes** | [/notes/](https://toys.macroying.cn/notes/) | Obsidian-style markdown vault wrapped in real liquid glass. |
 
@@ -16,12 +16,12 @@ Everything runs in the browser. No accounts, no servers, no data leaves the devi
 
 **Live:** <https://toys.macroying.cn/truenorth/>
 
-A Material You reading of MacroYing’s hand-drawn field notebook: the original spread comes across as one ruled sheet, with the Vancouver → Halifax railway line, nine numbered note boxes, and a palette pulled from Canadian red and white.
+A faithful 1:1 recreation of MacroYing’s hand-drawn field notebook: the original spread becomes one ruled sheet, with its two-column title, legend, nine numbered note boxes, and the Vancouver → Halifax railway map traced into a single SVG.
 
-- **Single-file page** — `truenorth/index.html` contains all markup, styles, SVG icons and vanilla JavaScript. No build step, no external fonts, scripts or images.
-- **Material You feel** — Material 3-style colour roles, tonal note cards, rounded type, and a light/dark theme that follows the system until you choose one. The choice is saved in `localStorage` (`truenorth.theme`).
-- **Route + notes** — a schematic railway map links every numbered stop to its field note. On narrower screens the same content flows as a compact stop list and an adaptive note grid.
-- **Responsive** — a two-column title, a ruled notebook sheet on wide screens, and a clean single-column reading flow on phones.
+- **Single-file page** — `truenorth/index.html` contains all markup, hand-lettered SVG, embedded Handlee / Just Another Hand / Caveat fonts, and vanilla JavaScript. No external fonts, scripts or images.
+- **1:1 composition** — the 2364×1773 reference layout is preserved: traced boxes and rail line, paper ruling, binder holes, the wooden desk edge, and the original note wording.
+- **Material You controls** — a small floating tonal toolbar carries a light/dark theme toggle saved in `localStorage` (`truenorth-map-theme`) and a GitHub link.
+- **Responsive viewing** — on wide screens the whole sheet fits the viewport; on phones and tablets the same sheet stays at legible scale inside a horizontal pan with a “Swipe to explore” hint.
 - **From the notebook** — title, route shape, legend, note numbering and all nine notes follow MacroYing's original spread (Dec 26, 2026 · No. 250847 · CC BY-NC 4.0).
 
 Source: [`truenorth/index.html`](truenorth/index.html).
