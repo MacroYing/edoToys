@@ -18,7 +18,7 @@ Everything runs in the browser. No accounts, no servers, no data leaves the devi
 
 A faithful 1:1 recreation of MacroYing’s hand-drawn field notebook: the original spread becomes one ruled sheet, with its two-column title, legend, nine numbered note boxes, and the Vancouver → Halifax railway map traced into a single SVG.
 
-- **Single-file page** — `truenorth/index.html` contains all markup, hand-lettered SVG, embedded Handlee / Just Another Hand / Caveat fonts, and vanilla JavaScript. No external fonts, scripts or images.
+- **Single-file page** — `truenorth/index.html` contains all markup, hand-lettered SVG outlines (traced from Handlee, Just Another Hand and Caveat), and vanilla JavaScript. No external fonts, scripts or images.
 - **1:1 composition** — the 2364×1773 reference layout is preserved: traced boxes and rail line, paper ruling, binder holes, the wooden desk edge, and the original note wording.
 - **Material You controls** — a small floating tonal toolbar carries a light/dark theme toggle saved in `localStorage` (`truenorth-map-theme`) and a GitHub link.
 - **Responsive viewing** — on wide screens the whole sheet fits the viewport; on phones and tablets the same sheet stays at legible scale inside a horizontal pan with a “Swipe to explore” hint.
