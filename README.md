@@ -4,7 +4,7 @@ Small client-side toys, hosted as static pages on [热铁盒 (Retinbox)](https:/
 
 | Toy | Path | What it is |
 | --- | --- | --- |
-| **True North via Rail** | [/truenorth/](https://toys.macroying.cn/truenorth/) | A hand-drawn Canadian rail map, recreated 1:1 as an interactive single page. |
+| **True North via Rail** | [/truenorth/](https://toys.macroying.cn/truenorth/) | An interactive Material You field guide shaped around a hand-drawn Canadian railway map. |
 | **DSData** | [/dsdata/](https://toys.macroying.cn/dsdata/) | Read a DeepSeek official export `.zip`: chat replay, search, and visual statistics. |
 | **Liquid Notes** | [/notes/](https://toys.macroying.cn/notes/) | Obsidian-style markdown vault wrapped in real liquid glass. |
 
@@ -16,13 +16,15 @@ Everything runs in the browser. No accounts, no servers, no data leaves the devi
 
 **Live:** <https://toys.macroying.cn/truenorth/>
 
-A faithful 1:1 recreation of MacroYing’s hand-drawn field notebook: the original spread becomes one ruled sheet, with its two-column title, legend, nine numbered note boxes, and the Vancouver → Halifax railway map traced into a single SVG.
+A Material You field guide that keeps the composition of MacroYing’s hand-drawn Canadian rail notebook: the two-column title, legend, nine numbered notes, and the Vancouver → Halifax railway map are laid out as one flexible board. It is an interactive reinterpretation rather than a pixel-for-pixel copy.
 
-- **Single-file page** — `truenorth/index.html` contains all markup, hand-lettered SVG outlines (traced from Handlee, Just Another Hand and Caveat), and vanilla JavaScript. No external fonts, scripts or images.
-- **1:1 composition** — the 2364×1773 reference layout is preserved: traced boxes and rail line, paper ruling, binder holes, the wooden desk edge, and the original note wording.
-- **Material You controls** — a small floating tonal toolbar carries a light/dark theme toggle saved in `localStorage` (`truenorth-map-theme`) and a GitHub link.
-- **Responsive viewing** — on wide screens the whole sheet fits the viewport; on phones and tablets the same sheet stays at legible scale inside a horizontal pan with a “Swipe to explore” hint.
-- **From the notebook** — title, route shape, legend, note numbering and all nine notes follow MacroYing's original spread (Dec 26, 2026 · No. 250847 · CC BY-NC 4.0).
+- **Map-shaped layout** — on wide screens, nine note cards sit around a stylized rail line in roughly the same arrangement as the original spread; below 1200px the map becomes a compact station list and the notes stack into a responsive grid.
+- **Material You** — Canadian-red design tokens, tonal surfaces, rounded cards and pill controls. Light and dark themes follow the system by default and can be switched manually, saved in `localStorage` (`truenorth.theme`).
+- **Interactive notes** — open any station or note card to read the full original field note plus extra context and a field tip; filter by cities, scenery or regions; mark notes visited (`truenorth.visited`), or tap “Surprise me”.
+- **Playable route** — “Play route” moves a train from Vancouver to Halifax, highlights each stop and announces the current region; it respects reduced-motion preferences.
+- **Field guide extras** — a route overview, a packable rail-kit checklist (saved in `truenorth.kit`), water links for the lakes and the St. Lawrence, and quick openers for the three cities.
+- **Single-file page** — `truenorth/index.html` contains all markup, styles and vanilla JavaScript. No external fonts, images, scripts or trackers.
+- **Original content** — title, route shape, legend, numbering and the wording of all nine notes follow MacroYing’s handwritten spread (Dec 26, 2026 · No. 250847 · CC BY-NC 4.0).
 
 Source: [`truenorth/index.html`](truenorth/index.html).
 
