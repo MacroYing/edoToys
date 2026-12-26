@@ -1,13 +1,30 @@
-# edoToyS
+# edoToys
 
 Small client-side toys, hosted as static pages on [热铁盒 (Retinbox)](https://docs.retiehe.com/host/):
 
 | Toy | Path | What it is |
 | --- | --- | --- |
+| **True North via Rail** | [/truenorth/](https://toys.macroying.cn/truenorth/) | A hand-drawn Canadian rail notebook, rebuilt as a Material You page. |
 | **DSData** | [/dsdata/](https://toys.macroying.cn/dsdata/) | Read a DeepSeek official export `.zip`: chat replay, search, and visual statistics. |
 | **Liquid Notes** | [/notes/](https://toys.macroying.cn/notes/) | Obsidian-style markdown vault wrapped in real liquid glass. |
 
 Everything runs in the browser. No accounts, no servers, no data leaves the device.
+
+---
+
+## True North via Rail
+
+**Live:** <https://toys.macroying.cn/truenorth/>
+
+A Material You reading of a hand-drawn field notebook: a rail journey from Vancouver to Halifax, with nine numbered field notes, a clickable route map, and a palette pulled from Canadian red and white.
+
+- **Single-file page** — `truenorth/index.html` contains all markup, styles, SVG icons and vanilla JavaScript. No build step, no external fonts, scripts or images.
+- **Material You feel** — Material 3-style colour roles, tonal surfaces, pill buttons, filter chips, ripples, and a light/dark theme that follows the system until you choose one. The choice is saved in `localStorage` (`truenorth.theme`).
+- **Route + notes** — a schematic railway map (vertical stop list on small screens) links every numbered stop to its field note; field notes can be filtered by city, scenery or region. Halifax appears as the terminal card.
+- **Responsive** — two-column hero, adaptive note grid, swipeable filter chips, and a mobile bottom navigation bar.
+- **From the notebook** — title, route shape, legend, note numbering and all nine notes follow MacroYing's original spread (Dec 26, 2026 · No. 250847 · CC BY-NC 4.0).
+
+Source: [`truenorth/index.html`](truenorth/index.html).
 
 ---
 
@@ -70,7 +87,7 @@ npm run dev        # http://127.0.0.1:5173 (Liquid Notes)
 npm run build      # type-check, build, and pack ./deploy for hosting
 ```
 
-DSData has no build step; edit `dsdata/` directly and reload.
+DSData and True North via Rail have no build step; edit `dsdata/` or `truenorth/` directly and reload.
 
 ## Deployment
 
@@ -81,7 +98,7 @@ Hosted on [热铁盒网页托管 (Retinbox)](https://docs.retiehe.com/host/) at 
 npm run deploy     # needs RTH_API_KEY in the environment
 ```
 
-`deploy/` contains a small toy index at `/`, Liquid Notes under `/notes/` (Vite `base: '/notes/'`), and DSData copied verbatim under `/dsdata/`. Pushing to `main` runs [.github/workflows/deploy.yml](.github/workflows/deploy.yml), which uses the repository secret `RTH_API_KEY`.
+`deploy/` contains a small toy index at `/`, Liquid Notes under `/notes/` (Vite `base: '/notes/'`), DSData copied verbatim under `/dsdata/`, and True North via Rail under `/truenorth/`. Pushing to `main` runs [.github/workflows/deploy.yml](.github/workflows/deploy.yml), which uses the repository secret `RTH_API_KEY`.
 
 ## Notes
 
